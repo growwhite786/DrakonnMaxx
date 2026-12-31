@@ -1,4 +1,6 @@
 import "dotenv/config";
+import fs from "node:fs";
+import path from "node:path";
 import mysql from "mysql2/promise";
 import md5 from "md5";
 
@@ -274,6 +276,90 @@ const createMockConnection = () => {
       recharge: 6000,
     },
   );
+
+  const shouldPersistMockDb =
+    process.env.MOCK_DB_PERSIST === "true" ||
+    (!process.env.VERCEL &&
+      process.env.MOCK_DB_PERSIST !== "false" &&
+      process.env.NODE_ENV !== "test" &&
+      !/verify-[^/\\]+\.js$/i.test(process.argv[1] || ""));
+  const mockDbFile = path.resolve(
+    process.cwd(),
+    process.env.MOCK_DB_PATH || ".data/mock-db-state.json",
+  );
+
+  const hydratePersistedMockDb = () => {
+    if (!shouldPersistMockDb) return;
+    try {
+      if (!fs.existsSync(mockDbFile)) return;
+      const raw = JSON.parse(fs.readFileSync(mockDbFile, "utf8"));
+      if (Array.isArray(raw?.users)) {
+        for (const savedUser of raw.users) {
+          if (!savedUser || !savedUser.phone) continue;
+          const savedPhone = normalizePhone(savedUser.phone);
+          const idx = users.findIndex((u) => normalizePhone(u.phone) === savedPhone);
+          if (idx >= 0) {
+            users[idx] = { ...users[idx], ...savedUser };
+          } else {
+            users.push({
+              ...savedUser,
+              id: Number(savedUser.id) || users.length + 1,
+            });
+          }
+        }
+        // Ensure unique sequential IDs if any conflict occurred
+        const maxId = users.reduce((m, u) => Math.max(m, Number(u.id || 0)), 0);
+        const seenIds = new Set();
+        let nextId = maxId + 1;
+        for (const u of users) {
+          const uid = Number(u.id || 0);
+          if (!uid || seenIds.has(uid)) {
+            u.id = nextId++;
+          }
+          seenIds.add(u.id);
+        }
+      }
+      if (Array.isArray(raw?.pointLists)) {
+        for (const savedPoint of raw.pointLists) {
+          if (!savedPoint || !savedPoint.phone) continue;
+          const idx = pointLists.findIndex((p) => normalizePhone(p.phone) === normalizePhone(savedPoint.phone));
+          if (idx >= 0) {
+            pointLists[idx] = { ...pointLists[idx], ...savedPoint };
+          } else {
+            pointLists.push(savedPoint);
+          }
+        }
+      }
+    } catch (err) {
+      console.warn("[mock-db] Failed to load persisted state:", err?.message || err);
+    }
+  };
+
+  const persistMockDb = () => {
+    if (!shouldPersistMockDb) return;
+    try {
+      const dir = path.dirname(mockDbFile);
+      fs.mkdirSync(dir, { recursive: true });
+      const sanitizedUsers = users.map((u) => {
+        const isScrypt = typeof u.password === "string" && u.password.startsWith("scrypt:");
+        return isScrypt ? { ...u, plain_password: "" } : { ...u };
+      });
+      const payload = JSON.stringify({
+        version: 1,
+        updatedAt: Date.now(),
+        users: sanitizedUsers,
+        pointLists,
+      });
+      const tmpPath = `${mockDbFile}.${process.pid}.tmp`;
+      fs.writeFileSync(tmpPath, payload, "utf8");
+      fs.renameSync(tmpPath, mockDbFile);
+    } catch (err) {
+      console.warn("[mock-db] Failed to persist state:", err?.message || err);
+    }
+  };
+
+  hydratePersistedMockDb();
+
   const recharges = [
     {
       id: 1,
@@ -1087,6 +1173,7 @@ const createMockConnection = () => {
       recharge: 0,
     });
 
+    persistMockDb();
     return [{ affectedRows: 1, insertId: users.length }, []];
   };
 
@@ -1094,6 +1181,7 @@ const createMockConnection = () => {
     const [phone] = params;
     if (!pointLists.some((row) => row.phone === phone)) {
       pointLists.push({ phone, money: 0, money_us: 0, telegram: "" });
+      persistMockDb();
     }
     return [{ affectedRows: 1, insertId: pointLists.length }, []];
   };
@@ -1439,6 +1527,7 @@ const createMockConnection = () => {
     }
     if (/^\s*update\s+`?point_list`?\s+set\s+`?money`?\s*=\s*\?/i.test(sql)) {
       pointLists.forEach((p) => { p.money = Number(params[0] || 0); });
+      persistMockDb();
       return [{ affectedRows: pointLists.length }, []];
     }
     if (/^\s*delete\s+from\s+`?bank_recharge`?/i.test(sql)) {
@@ -1636,7 +1725,11 @@ const createMockConnection = () => {
       return [{ affectedRows: 1 }, []];
     }
     if (/^\s*update\s+`?users`?/i.test(sql)) {
-      return updateUsers(sql, params);
+      const result = updateUsers(sql, params);
+      if (result?.[0]?.affectedRows > 0) {
+        persistMockDb();
+      }
+      return result;
     }
     if (/^\s*update\s+fixed_deposits/i.test(sql)) {
       return updateFixedDeposits(sql, params);

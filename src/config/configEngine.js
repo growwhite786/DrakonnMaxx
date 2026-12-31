@@ -12,11 +12,15 @@ const flagsDir = path.resolve(__dirname, "..", "..", "node_modules", "flag-icons
 const LONG_CACHE_RE = /\.(?:png|jpe?g|webp|gif|svg|ico|woff2?|ttf|eot|mp3|wav|ogg)$/i;
 const ASSET_CACHE_RE = /\.(?:css|js|mjs)$/i;
 
+const HASHED_ASSET_RE = /-[0-9a-f]{8}\.(?:css|js|png|jpe?g|webp|svg|woff2?|ttf)$/i;
+
 function applyStaticCacheHeaders(res, filePath) {
-  if (LONG_CACHE_RE.test(filePath)) {
-    res.setHeader("Cache-Control", "public, max-age=604800, stale-while-revalidate=86400");
+  if (HASHED_ASSET_RE.test(filePath)) {
+    res.setHeader("Cache-Control", "public, max-age=2592000, immutable");
+  } else if (LONG_CACHE_RE.test(filePath)) {
+    res.setHeader("Cache-Control", "public, max-age=2592000, stale-while-revalidate=86400");
   } else if (ASSET_CACHE_RE.test(filePath)) {
-    res.setHeader("Cache-Control", "public, max-age=3600, stale-while-revalidate=86400");
+    res.setHeader("Cache-Control", "public, max-age=86400, stale-while-revalidate=604800");
   }
 }
 

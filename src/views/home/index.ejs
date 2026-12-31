@@ -11,11 +11,33 @@
     <title><%= typeof app !== 'undefined' && app ? app : 'Drakon' %> Max</title>
     <link rel="shortcut icon" href="/images/drakon-max-logo.png" type="image/png" />
     <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="preload" as="image" href="/images/drakon-max-logo.png" fetchpriority="high" />
     <link
-      rel="stylesheet"
-      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"
+      rel="preload"
+      as="style"
+      href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=JetBrains+Mono:wght@600;700;800&display=swap"
+      onload="this.onload=null;this.rel='stylesheet'"
     />
+    <noscript>
+      <link
+        rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=JetBrains+Mono:wght@600;700;800&display=swap"
+      />
+    </noscript>
+    <link
+      rel="preload"
+      as="style"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"
+      onload="this.onload=null;this.rel='stylesheet'"
+    />
+    <noscript>
+      <link
+        rel="stylesheet"
+        href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"
+      />
+    </noscript>
     <link rel="stylesheet" href="/css/drakon-maxx-home.css" />
   </head>
   <body class="dm-body">
@@ -24,7 +46,7 @@
       <header class="dm-topbar">
         <a href="/home" class="dm-brand" aria-label="Drakon Max Home">
           <span class="dm-brand-badge">
-            <img src="/images/drakon-max-logo.png" alt="Drakon Max" />
+            <img src="/images/drakon-max-logo.png" alt="Drakon Max" fetchpriority="high" decoding="async" />
           </span>
           <span class="dm-brand-max">MAX</span>
         </a>
@@ -143,7 +165,7 @@
               </a>
             </div>
             <div class="dm-hero-art">
-              <img src="/images/coin-bonus.webp" alt="Bonus Coins" />
+              <img src="/images/coin-bonus.webp" alt="Bonus Coins" loading="lazy" decoding="async" />
             </div>
           </div>
 
@@ -163,7 +185,7 @@
               </button>
             </div>
             <div class="dm-hero-art">
-              <img src="/index_files/aviator.png" alt="Featured Game" />
+              <img src="/index_files/aviator.png" alt="Featured Game" loading="lazy" decoding="async" />
             </div>
           </div>
         </div>
@@ -666,7 +688,7 @@
           <a href="javascript:void(0)" class="dm-jackpot-card" onclick="openControlledGame('/win')">
             <span class="dm-jackpot-mult">9.6X</span>
             <div class="dm-jackpot-stage">
-              <img src="/images/jackpot/wingo.png" alt="Win Go" />
+              <img src="/images/jackpot/wingo.png" alt="Win Go" loading="lazy" decoding="async" />
             </div>
             <div class="dm-jackpot-foot">
               <div class="dm-jackpot-name">Win Go</div>
@@ -677,7 +699,7 @@
           <a href="javascript:void(0)" class="dm-jackpot-card" onclick="openControlledGame('/win/3')">
             <span class="dm-jackpot-mult">12.5X</span>
             <div class="dm-jackpot-stage">
-              <img src="/images/jackpot/trx.png" alt="TRX WinGo" />
+              <img src="/images/jackpot/trx.png" alt="TRX WinGo" loading="lazy" decoding="async" />
             </div>
             <div class="dm-jackpot-foot">
               <div class="dm-jackpot-name">TRX WinGo</div>
@@ -688,7 +710,7 @@
           <a href="javascript:void(0)" class="dm-jackpot-card" onclick="openControlledGame('/k3')">
             <span class="dm-jackpot-mult">6.2X</span>
             <div class="dm-jackpot-stage">
-              <img src="/images/jackpot/k3.png" alt="K3 Lottery" />
+              <img src="/images/jackpot/k3.png" alt="K3 Lottery" loading="lazy" decoding="async" />
             </div>
             <div class="dm-jackpot-foot">
               <div class="dm-jackpot-name">K3 Lottery</div>

@@ -10,10 +10,7 @@
     <title>Drakon</title>
     <link rel="stylesheet" href="./index_files/index-96409872.css">
     <link rel="stylesheet" href="./index_files/modules-96c1e775.css">
-    <link rel="stylesheet" href="./index_files/page-activity-d48e62db.css">
-    <link rel="stylesheet" href="./index_files/page-home-58543d87.css">
     <link rel="stylesheet" href="./index_files/page-login-ef3d1f88.css">
-    <link rel="stylesheet" href="./index_files/page-main-ff2e7571.css">
     <link rel="stylesheet" href="./index_files/index-98687087.css">
     <link rel="stylesheet" href="/css/drakon-page-refresh.css">
     <style>
@@ -61,7 +58,7 @@
             border-radius: 50%;
             pointer-events: none;
             z-index: 0;
-            filter: blur(44px);
+            filter: blur(26px);
             opacity: 0.72;
             will-change: transform;
         }
@@ -94,8 +91,8 @@
         body.auth-register .navbar-fixed,
         body.auth-register .navbar__content {
             background: rgba(18, 14, 52, 0.36) !important;
-            backdrop-filter: blur(20px) saturate(180%) !important;
-            -webkit-backdrop-filter: blur(20px) saturate(180%) !important;
+            backdrop-filter: blur(10px) saturate(150%) !important;
+            -webkit-backdrop-filter: blur(10px) saturate(150%) !important;
             border-bottom: 1px solid rgba(255, 255, 255, 0.2) !important;
             box-shadow: 0 10px 28px rgba(8, 6, 36, 0.32) !important;
         }
@@ -126,8 +123,8 @@
             border-radius: 0.46rem !important;
             background: linear-gradient(125deg, rgba(255, 61, 154, 0.42) 0%, rgba(124, 58, 237, 0.46) 40%, rgba(0, 229, 255, 0.38) 78%, rgba(255, 190, 11, 0.36) 100%) !important;
             background-size: 280% 280% !important;
-            backdrop-filter: blur(24px) saturate(190%) !important;
-            -webkit-backdrop-filter: blur(24px) saturate(190%) !important;
+            backdrop-filter: blur(12px) saturate(150%) !important;
+            -webkit-backdrop-filter: blur(12px) saturate(150%) !important;
             border: 1.5px solid rgba(255, 255, 255, 0.44) !important;
             box-shadow:
                 0 22px 46px rgba(10, 6, 44, 0.52),
@@ -190,8 +187,8 @@
             border-radius: 0.28rem !important;
             background: linear-gradient(125deg, rgba(0, 229, 255, 0.28) 0%, rgba(124, 58, 237, 0.42) 52%, rgba(255, 61, 154, 0.30) 100%) !important;
             background-size: 220% 220% !important;
-            backdrop-filter: blur(20px) saturate(185%) !important;
-            -webkit-backdrop-filter: blur(20px) saturate(185%) !important;
+            backdrop-filter: blur(10px) saturate(150%) !important;
+            -webkit-backdrop-filter: blur(10px) saturate(150%) !important;
             border: 1px solid rgba(255, 255, 255, 0.5) !important;
             box-shadow:
                 0 8px 20px rgba(10, 6, 44, 0.34),
@@ -273,8 +270,8 @@
             border-radius: 0.5rem !important;
             background: linear-gradient(155deg, rgba(255, 255, 255, 0.24) 0%, rgba(168, 85, 247, 0.16) 44%, rgba(0, 229, 255, 0.18) 78%, rgba(255, 61, 154, 0.16) 100%) !important;
             background-size: 200% 200% !important;
-            backdrop-filter: blur(28px) saturate(200%) !important;
-            -webkit-backdrop-filter: blur(28px) saturate(200%) !important;
+            backdrop-filter: blur(12px) saturate(150%) !important;
+            -webkit-backdrop-filter: blur(12px) saturate(150%) !important;
             border: 1.5px solid rgba(255, 255, 255, 0.42) !important;
             box-shadow:
                 0 30px 64px rgba(6, 4, 30, 0.58),
@@ -455,8 +452,8 @@
 
         div#app:nth-of-type(1) > div:nth-of-type(2) > div:nth-of-type(4) > div:nth-of-type(1) > div:nth-of-type(1) .dropdown__list {
             background: rgba(18, 14, 54, 0.94) !important;
-            backdrop-filter: blur(22px) saturate(180%) !important;
-            -webkit-backdrop-filter: blur(22px) saturate(180%) !important;
+            backdrop-filter: blur(10px) saturate(150%) !important;
+            -webkit-backdrop-filter: blur(10px) saturate(150%) !important;
             border: 1px solid rgba(255, 255, 255, 0.34) !important;
             border-radius: 0.26rem !important;
             box-shadow: 0 20px 44px rgba(6, 4, 30, 0.72) !important;
@@ -549,8 +546,8 @@
 
         div#app:nth-of-type(1) > div:nth-of-type(2) > div:nth-of-type(4) > div:nth-of-type(1) > div:nth-of-type(1) .register__container-button button.login {
             background: rgba(255, 255, 255, 0.14) !important;
-            backdrop-filter: blur(14px) !important;
-            -webkit-backdrop-filter: blur(14px) !important;
+            backdrop-filter: blur(8px) !important;
+            -webkit-backdrop-filter: blur(8px) !important;
             border: 1.5px solid rgba(103, 249, 255, 0.68) !important;
             box-shadow:
                 0 5px 0 rgba(14, 116, 144, 0.52),
@@ -860,8 +857,8 @@
                                 </div>
 
                                 <input data-v-93f53084="" type="text" name="username" id="username"
-                                    oninput="value=value.replace(/\D/g,'')" placeholder="Enter phone number"
-                                    required>
+                                    oninput="value=value.replace(/[^\d+]/g,'').replace(/(?!^)\+/g,'')" placeholder="Enter phone number"
+                                    autocomplete="tel" required>
 
                             </div>
                         </div>
@@ -973,15 +970,7 @@
     </div>
     <script>
         $(document).ready(function () {
-            // Select the overlay element
-            $('.van-overlay').fadeIn(10);
-        });
-        $(window).on('load', function () {
-            // Select the overlay element
-            $('.van-overlay').fadeIn(10);
-            setTimeout(function () {
-                $('.van-overlay').fadeOut(300);
-            }, 600);
+            $('.van-overlay').hide();
         });
     </script>
     <script src="/js/countryPhone.js"></script>
@@ -1105,15 +1094,11 @@
                             if (typeof window.saveSelectedDialCode === 'function' && selectedCode) {
                                 window.saveSelectedDialCode(selectedCode);
                             }
-                            $('.van-overlay').fadeOut(300);
-                            $('.Loading').fadeIn(10);
-                            setTimeout(() => {
-                                $('.Loading').fadeOut(10);
-                                alertMess(response.message);
-                            }, 100);
+                            $('.van-overlay').fadeOut(120);
+                            alertMess(response.message);
                             setTimeout(() => {
                                 location.href = '/login';
-                            }, 900);
+                            }, 450);
                         } else {
                             $('.van-overlay').fadeOut(300);
                             alertMess(response.message);

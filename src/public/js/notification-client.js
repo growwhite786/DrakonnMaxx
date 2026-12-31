@@ -260,7 +260,17 @@
     } catch (e) {}
   }
 
-  fetchNotifications();
-  initSocket();
-  state.pollTimer = window.setInterval(fetchNotifications, 20000);
+  function startNotifications() {
+    fetchNotifications();
+    initSocket();
+    state.pollTimer = window.setInterval(function () {
+      if (document.visibilityState === 'hidden') return;
+      fetchNotifications();
+    }, 60000);
+  }
+  if (window.requestIdleCallback) {
+    window.requestIdleCallback(startNotifications, { timeout: 1500 });
+  } else {
+    window.setTimeout(startNotifications, 400);
+  }
 })();

@@ -565,3 +565,16 @@ body.auth-refresh .customer {
         padding-inline: .28rem !important;
     }
 }
+
+body.auth-login .dialog.inactive {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+}
+
+body.auth-login .dialog__outside {
+    position: fixed;
+    inset: 0;
+    z-index: 2002;
+}
+

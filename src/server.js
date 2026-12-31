@@ -22,7 +22,7 @@ const viewsPath = path.join(__dirname, "views");
 const app = express();
 app.disable("x-powered-by");
 app.set("trust proxy", 1);
-if (process.env.NODE_ENV === "production") {
+if (process.env.EJS_CACHE !== "false") {
   app.set("view cache", true);
 }
 import { createServer } from "http";
@@ -100,6 +100,17 @@ const countryFlags = {
   "+263": "🇿🇼",
 };
 
+const countryFlagPatterns = Object.entries(countryFlags).map(([code, flag]) => ({
+  code,
+  flag,
+  pattern: new RegExp(
+    `(<div[^>]*class=["']dropdown__list-item[^"']*["'][^>]*>\\s*<span[^>]*>)${code.replace(/\+/g, "\\+")}(<\\/span>)`,
+    "g",
+  ),
+}));
+const PUBLIC_NO_NOTIF_PATHS = new Set(["/", "/login", "/register", "/forgot", "/keFuMenu"]);
+const SKIP_CURRENCY_PATHS = new Set(["/", "/login", "/register", "/forgot"]);
+
 app.use((req, res, next) => {
   const _send = res.send;
   res.send = function (body) {
@@ -116,6 +127,7 @@ app.use((req, res, next) => {
       if (typeof body === "string") {
         const isAdminOrManagerRoute = /^\/(?:admin|manager)(?:$|\/|-)/.test(req.path || "");
         const isAdminAuthRoute = /^\/admin\/(?:login|setup)(?:$|\/)/.test(req.path || "");
+        const reqPath = req.path || "";
         if (body.includes("</head>")) {
           const headTags = [];
           if (isAdminOrManagerRoute && !isAdminAuthRoute) {
@@ -123,7 +135,7 @@ app.use((req, res, next) => {
               headTags.push('  <link rel="stylesheet" href="/css/admin-modern.css">');
             }
           } else if (!isAdminAuthRoute) {
-            if (!body.includes("fonts.googleapis.com/css2?family=DM+Sans")) {
+            if (!body.includes("fonts.googleapis.com")) {
               headTags.push(
                 '  <link rel="preconnect" href="https://fonts.googleapis.com">',
                 '  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>',
@@ -131,7 +143,7 @@ app.use((req, res, next) => {
                 '  <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"></noscript>',
               );
             }
-            if (!body.includes("/css/drakon-luxury.css")) {
+            if (!body.includes("/css/drakon-luxury.css") && reqPath !== "/login" && reqPath !== "/register") {
               headTags.push('  <link rel="stylesheet" href="/css/drakon-luxury.css">');
             }
           }
@@ -142,7 +154,12 @@ app.use((req, res, next) => {
 
         if (body.indexOf("â‚¹") !== -1) body = body.replace(/â‚¹/g, "₹");
 
-        if (body.includes("</body>") && !isAdminOrManagerRoute && !body.includes("data-drakon-notif-client")) {
+        if (
+          body.includes("</body>") &&
+          !isAdminOrManagerRoute &&
+          !PUBLIC_NO_NOTIF_PATHS.has(reqPath) &&
+          !body.includes("data-drakon-notif-client")
+        ) {
           const hasSocketIo = /socket\.io(?:\.min)?\.js/.test(body);
           const socketTag = hasSocketIo ? "" : '<script src="/socket.io/socket.io.js" defer></script>\n';
           body = body.replace(
@@ -151,7 +168,11 @@ app.use((req, res, next) => {
           );
         }
 
-        if (body.includes("</body>") && !body.includes("data-drakon-currency-normalizer")) {
+        if (
+          body.includes("</body>") &&
+          !SKIP_CURRENCY_PATHS.has(reqPath) &&
+          !body.includes("data-drakon-currency-normalizer")
+        ) {
           body = body.replace(
             "</body>",
             `<script data-drakon-currency-normalizer>
@@ -235,14 +256,12 @@ app.use((req, res, next) => {
             /(<div[^>]*class=["']dropdown__list-item["'][^>]*>\s*<span[^>]*>\+1<\/span>\s*(?:USA|Canada)[^<]*<\/div>)/,
             (m) => m.replace("<div", '<div class="dropdown__list-item active"'),
           );
-          Object.entries(countryFlags).forEach(([code, flag]) => {
-            if (body.indexOf(code) === -1) return;
-            const pattern = new RegExp(
-              `(<div[^>]*class=["']dropdown__list-item[^"']*["'][^>]*>\\s*<span[^>]*>)${code.replace(/\+/g, "\\+")}(<\\/span>)`,
-              "g",
-            );
-            body = body.replace(pattern, `$1${flag} ${code}$2`);
-          });
+          for (let i = 0; i < countryFlagPatterns.length; i += 1) {
+            const entry = countryFlagPatterns[i];
+            if (body.indexOf(entry.code) !== -1) {
+              body = body.replace(entry.pattern, `$1${entry.flag} ${entry.code}$2`);
+            }
+          }
         }
       }
     } catch (e) {}

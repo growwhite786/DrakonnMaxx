@@ -46,6 +46,9 @@ const sendMessageAdmin = (io) => {
                 socket.join(`user:${userKey}`);
             }
         });
+        socket.on('aviator:subscribe', () => {
+            socket.join('aviator');
+        });
         socket.on('data-server_2', (msg) => {
             io.emit('data-server_2', msg);
         });

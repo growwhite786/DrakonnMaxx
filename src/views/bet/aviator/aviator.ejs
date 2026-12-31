@@ -802,7 +802,10 @@
       try {
         if (typeof io === "function") {
           const socket = io();
-          socket.on("connect", fetchState);
+          socket.on("connect", () => {
+            socket.emit("aviator:subscribe");
+            fetchState();
+          });
           socket.on("aviator:state", (snap) => {
             applyPublicSnapshot(snap, true);
             if (snap.phase === "betting" && snap.roundId !== game.roundId) fetchState();

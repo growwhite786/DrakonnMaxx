@@ -61,12 +61,11 @@
   function initGamePrefetch() {
     var warm = function () {
       fetchGameStatus(false);
-      ['/win', '/k3', '/5d', '/win/3'].forEach(prefetchRoute);
     };
     if (window.requestIdleCallback) {
-      window.requestIdleCallback(warm, { timeout: 1500 });
+      window.requestIdleCallback(warm, { timeout: 2000 });
     } else {
-      setTimeout(warm, 900);
+      setTimeout(warm, 1200);
     }
     var handleIntent = function (e) {
       var target = e.target && e.target.closest ? e.target.closest('[onclick*="openControlledGame"]') : null;

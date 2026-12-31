@@ -120,9 +120,14 @@ const buildPublicSnapshot = (userPhone = null, userBalance = null) => {
     return payload;
 };
 
+const hasAviatorSubscribers = () => {
+    const room = state.io?.sockets?.adapter?.rooms?.get("aviator");
+    return Boolean(room && room.size > 0);
+};
+
 const emitState = (eventName = "aviator:state") => {
-    if (!state.io) return;
-    state.io.emit(eventName, buildPublicSnapshot());
+    if (!hasAviatorSubscribers()) return;
+    state.io.to("aviator").emit(eventName, buildPublicSnapshot());
 };
 
 const settleCashoutInternal = async (phone, targetMultiplier) => {
@@ -150,8 +155,8 @@ const settleCashoutInternal = async (phone, targetMultiplier) => {
             status: "cashed",
             time: Date.now(),
         });
-        if (state.io) {
-            state.io.emit("aviator:cashout", {
+        if (hasAviatorSubscribers()) {
+            state.io.to("aviator").emit("aviator:cashout", {
                 roundId: state.roundId,
                 betId: bet.id,
                 player: bet.displayName,
@@ -262,8 +267,8 @@ const advanceEngine = async () => {
             }
         }
 
-        if (state.io) {
-            state.io.emit("aviator:tick", {
+        if (hasAviatorSubscribers()) {
+            state.io.to("aviator").emit("aviator:tick", {
                 roundId: state.roundId,
                 multiplier: state.multiplier,
                 serverTime: now,

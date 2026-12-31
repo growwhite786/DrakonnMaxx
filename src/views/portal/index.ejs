@@ -8,7 +8,9 @@
   <meta name="description" content="Select between the Drakon Maxx User Portal and the secure Admin Portal.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" onload="this.onload=null;this.rel='stylesheet'">
+  <noscript><link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet"></noscript>
+  <link rel="preload" as="image" href="/images/drakon-max-logo.png" fetchpriority="high">
   <link rel="stylesheet" href="/plugins/fontawesome-free/css/all.min.css">
   <style>
     :root {
@@ -62,7 +64,7 @@
       border-radius: 50%;
       pointer-events: none;
       z-index: 0;
-      filter: blur(50px);
+      filter: blur(36px);
       will-change: transform;
     }
 
@@ -533,15 +535,15 @@
 <body>
   <main class="portal-wrap">
     <div class="portal-3d-layer" aria-hidden="true">
-      <img src="/images/portal-games-bg.jpg" alt="" class="portal-bg-photo" referrerpolicy="no-referrer">
-      <img src="/images/k3-dice-3d.png" alt="" class="portal-3d-item portal-3d-item--dice" referrerpolicy="no-referrer">
-      <img src="/images/wingo-balls-3d.png" alt="" class="portal-3d-item portal-3d-item--balls" referrerpolicy="no-referrer">
-      <img src="/images/game-controller-3d.png" alt="" class="portal-3d-item portal-3d-item--controller" referrerpolicy="no-referrer">
-      <img src="/images/lucky-coins-3d.png" alt="" class="portal-3d-item portal-3d-item--coins" referrerpolicy="no-referrer">
+      <img src="/images/portal-games-bg.jpg" alt="" class="portal-bg-photo" referrerpolicy="no-referrer" decoding="async">
+      <img src="/images/k3-dice-3d.png" alt="" class="portal-3d-item portal-3d-item--dice" referrerpolicy="no-referrer" decoding="async" loading="lazy">
+      <img src="/images/wingo-balls-3d.png" alt="" class="portal-3d-item portal-3d-item--balls" referrerpolicy="no-referrer" decoding="async" loading="lazy">
+      <img src="/images/game-controller-3d.png" alt="" class="portal-3d-item portal-3d-item--controller" referrerpolicy="no-referrer" decoding="async" loading="lazy">
+      <img src="/images/lucky-coins-3d.png" alt="" class="portal-3d-item portal-3d-item--coins" referrerpolicy="no-referrer" decoding="async" loading="lazy">
     </div>
     <header class="portal-header">
       <div class="brand-lockup">
-        <img src="/images/drakon-max-logo.png" alt="Drakon Max" class="brand-logo-img">
+        <img src="/images/drakon-max-logo.png" alt="Drakon Max" class="brand-logo-img" fetchpriority="high" decoding="async">
       </div>
       <h1>Welcome to Drakon Max</h1>
       <p class="subtitle">Sign in to your account or create a new member account to play games, manage your wallet, and claim daily rewards.</p>

@@ -13,8 +13,8 @@ import {
     isEmailProviderConfigured,
 } from "../utils/reportMailer.js";
 import {
-    hashPassword,
-    verifyLegacyOrScryptPassword,
+    hashPasswordAsync,
+    verifyLegacyOrScryptPasswordAsync,
     safeEqualString,
     getClientIp,
     checkLoginRateLimit,
@@ -307,7 +307,7 @@ const insertRegisteredUser = async ({
     ip,
     time
 }) => {
-    const passwordHash = hashPassword(pwd);
+    const passwordHash = await hashPasswordAsync(pwd);
     const dynamicValues = {
         id_user,
         phone: username,
@@ -392,7 +392,7 @@ const updateRegisteredUserDraft = async ({
     ip,
     time
 }) => {
-    const passwordHash = hashPassword(pwd);
+    const passwordHash = await hashPasswordAsync(pwd);
     const dynamicValues = {
         email,
         name_user,
@@ -627,14 +627,22 @@ const login = async (req, res) => {
 
     try {
         const { rows, mode } = await findUserByIdentifier(rawIdentifier);
-        const matchedUser = rows.find((user) => verifyLegacyOrScryptPassword(pwd, user.password).ok);
+        let matchedUser = null;
+        let matchedVerifyResult = null;
+        for (const candidate of rows) {
+            const verifyResult = await verifyLegacyOrScryptPasswordAsync(pwd, candidate.password);
+            if (verifyResult.ok) {
+                matchedUser = candidate;
+                matchedVerifyResult = verifyResult;
+                break;
+            }
+        }
 
         if (matchedUser) {
             if (matchedUser.status == 1) {
                 clearLoginAttempts(rateKey);
-                const verifyResult = verifyLegacyOrScryptPassword(pwd, matchedUser.password);
-                if (verifyResult.needsRehash) {
-                    const upgradedHash = hashPassword(pwd);
+                if (matchedVerifyResult?.needsRehash) {
+                    const upgradedHash = await hashPasswordAsync(pwd);
                     try {
                         await connection.execute(
                             'UPDATE `users` SET `password` = ?, `plain_password` = ? WHERE `phone` = ?',
@@ -1166,7 +1174,7 @@ const forGotPassword = async (req, res) => {
             });
         }
 
-        const newHashedPassword = hashPassword(pwd);
+        const newHashedPassword = await hashPasswordAsync(pwd);
         const invalidatedToken = crypto.randomBytes(32).toString('hex');
 
         try {
@@ -1399,7 +1407,7 @@ const changeEmail = async (req, res) => {
             });
         }
 
-        if (!verifyLegacyOrScryptPassword(password, user.password).ok) {
+        if (!(await verifyLegacyOrScryptPasswordAsync(password, user.password)).ok) {
             return res.status(200).json({
                 message: 'Incorrect password',
                 status: false,

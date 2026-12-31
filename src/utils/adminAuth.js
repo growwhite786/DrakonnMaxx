@@ -34,10 +34,24 @@ const activeSessions = new Map();
 const revokedSessionIds = new Set();
 const loginAttempts = new Map();
 
+const scryptAsync = (password, salt, keylen) =>
+  new Promise((resolve, reject) => {
+    crypto.scrypt(String(password), salt, keylen, (err, derived) => {
+      if (err) reject(err);
+      else resolve(derived);
+    });
+  });
+
 export const hashPassword = (password) => {
   const salt = crypto.randomBytes(16).toString("hex");
   const hash = crypto.scryptSync(String(password), salt, 64).toString("hex");
   return `scrypt:${salt}:${hash}`;
+};
+
+export const hashPasswordAsync = async (password) => {
+  const salt = crypto.randomBytes(16).toString("hex");
+  const derived = await scryptAsync(password, salt, 64);
+  return `scrypt:${salt}:${derived.toString("hex")}`;
 };
 
 export const verifyPassword = (password, storedHash) => {
@@ -48,6 +62,22 @@ export const verifyPassword = (password, storedHash) => {
   if (!salt || !originalHex) return false;
   try {
     const derived = crypto.scryptSync(String(password), salt, 64);
+    const original = Buffer.from(originalHex, "hex");
+    if (derived.length !== original.length) return false;
+    return crypto.timingSafeEqual(derived, original);
+  } catch {
+    return false;
+  }
+};
+
+export const verifyPasswordAsync = async (password, storedHash) => {
+  if (!password || !storedHash || typeof storedHash !== "string") return false;
+  const parts = storedHash.split(":");
+  if (parts.length !== 3 || parts[0] !== "scrypt") return false;
+  const [, salt, originalHex] = parts;
+  if (!salt || !originalHex) return false;
+  try {
+    const derived = await scryptAsync(password, salt, 64);
     const original = Buffer.from(originalHex, "hex");
     if (derived.length !== original.length) return false;
     return crypto.timingSafeEqual(derived, original);
@@ -67,6 +97,18 @@ export const verifyLegacyOrScryptPassword = (password, storedHash) => {
     return { ok: verifyPassword(password, storedHash), needsRehash: false };
   }
   // Legacy MD5 hash compatibility for pre-existing user rows; signals upgrade to scrypt on success.
+  const md5Hex = crypto.createHash("md5").update(password).digest("hex");
+  const ok = safeEqualString(md5Hex.toLowerCase(), storedHash.trim().toLowerCase());
+  return { ok, needsRehash: ok };
+};
+
+export const verifyLegacyOrScryptPasswordAsync = async (password, storedHash) => {
+  if (typeof password !== "string" || !password || typeof storedHash !== "string" || !storedHash) {
+    return { ok: false, needsRehash: false };
+  }
+  if (isScryptHash(storedHash)) {
+    return { ok: await verifyPasswordAsync(password, storedHash), needsRehash: false };
+  }
   const md5Hex = crypto.createHash("md5").update(password).digest("hex");
   const ok = safeEqualString(md5Hex.toLowerCase(), storedHash.trim().toLowerCase());
   return { ok, needsRehash: ok };
