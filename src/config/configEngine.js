@@ -23,7 +23,7 @@ function applyStaticCacheHeaders(res, filePath) {
 const configViewEngine = (app) => {
   app.use("/assets/aistudio", express.static(studioAssetsDir, { etag: true, lastModified: true, setHeaders: applyStaticCacheHeaders }));
   app.use("/flags", express.static(flagsDir, { maxAge: "7d", immutable: true, etag: true }));
-  app.use(express.static(publicDir, { etag: true, lastModified: true, setHeaders: applyStaticCacheHeaders }));
+  app.use(express.static(publicDir, { redirect: false, etag: true, lastModified: true, setHeaders: applyStaticCacheHeaders }));
   app.set("view engine", "ejs");
   app.set("views", viewsDir);
 };

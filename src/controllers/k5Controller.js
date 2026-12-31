@@ -66,6 +66,7 @@ const rosesPlus = async (auth, money) => {
 
     const [user] = await connection.query('SELECT `phone`, `code`, `invite` FROM users WHERE token = ? AND veri = 1  LIMIT 1 ', [auth]);
     let userInfo = user[0];
+    if (!userInfo || !userInfo.invite || !level0) return;
     const [f1] = await connection.query('SELECT `phone`, `code`, `invite`, `rank` FROM users WHERE code = ? AND veri = 1  LIMIT 1 ', [userInfo.invite]);
     if (money >= 10000) {
         if (f1.length > 0) {
@@ -96,18 +97,24 @@ const rosesPlus = async (auth, money) => {
 }
 
 const validateBet = async (join, list_join, x, money, game) => {
-    let checkJoin = isNumber(list_join);
-    let checkX = isNumber(x);
-    const checks = ['a', 'b', 'c', 'd', 'e', 'total'].includes(join);
-    const checkGame = ['1', '3', '5', '10'].includes(String(game));
-    const checkMoney = ['1', '10', '100', '1000'].includes(money);
+    const safeJoin = String(join ?? '');
+    const safeListJoin = String(list_join ?? '');
+    const safeX = String(x ?? '');
+    const safeMoney = String(money ?? '');
+    const safeGame = String(game ?? '');
 
-    if (!checks || list_join.length > 10 || !checkX || !checkMoney || !checkGame) {
+    let checkJoin = isNumber(safeListJoin);
+    let checkX = isNumber(safeX);
+    const checks = ['a', 'b', 'c', 'd', 'e', 'total'].includes(safeJoin);
+    const checkGame = ['1', '3', '5', '10'].includes(safeGame);
+    const checkMoney = ['1', '10', '100', '1000'].includes(safeMoney);
+
+    if (!checks || !safeListJoin.length || safeListJoin.length > 10 || !checkX || Number(safeX) <= 0 || !checkMoney || !checkGame) {
         return false;
     }
 
     if (checkJoin) {
-        let arr = list_join.split('');
+        let arr = safeListJoin.split('');
         let length = arr.length;
         for (let i = 0; i < length; i++) {
             const joinNum = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'].includes(arr[i]);
@@ -116,7 +123,7 @@ const validateBet = async (join, list_join, x, money, game) => {
             }
         }
     } else {
-        let arr = list_join.split('');
+        let arr = safeListJoin.split('');
         let length = arr.length;
         for (let i = 0; i < length; i++) {
             const joinStr = ["c", "l", "b", "s"].includes(arr[i]);
@@ -124,7 +131,6 @@ const validateBet = async (join, list_join, x, money, game) => {
                 return false;
             }
         }
-
     }
 
     return true;
@@ -162,7 +168,10 @@ const betK5D = async (req, res) => {
         let days = formateT(date.getDate());
         let id_product = years + months + days + Math.floor(Math.random() * 1000000000000000);
 
-        let total = money * x * (String(list_join).split('').length);
+        const safeMoney = Number(money);
+        const safeX = Number(x);
+        const safeListJoin = String(list_join);
+        let total = safeMoney * safeX * safeListJoin.split('').length;
         let fee = total * 0.02;
         let price = total - fee;
 
@@ -299,11 +308,13 @@ const listOrderOld = async (req, res) => {
 }
 
 const GetMyEmerdList = async (req, res) => {
-    let { gameJoin, pageno, pageto } = req.body;
+    let { gameJoin, pageno = 0, pageto = 10 } = req.body;
     let auth = req.cookies.auth;
+    const offset = Number(pageno);
+    const limit = Number(pageto);
 
     let checkGame = ['1', '3', '5', '10'].includes(String(gameJoin));
-    if (!checkGame || pageno < 0 || pageto < 0) {
+    if (!checkGame || !Number.isInteger(offset) || !Number.isInteger(limit) || offset < 0 || limit <= 0) {
         return res.status(200).json({
             code: 0,
             msg: "No more data",
@@ -329,7 +340,7 @@ const GetMyEmerdList = async (req, res) => {
             status: false
         });
     }
-    const [result_5d] = await connection.query(`SELECT * FROM result_5d WHERE phone = ? AND game = '${game}' ORDER BY id DESC LIMIT ${Number(pageno) + ',' + Number(pageto)}`, [user[0].phone]);
+    const [result_5d] = await connection.query(`SELECT * FROM result_5d WHERE phone = ? AND game = '${game}' ORDER BY id DESC LIMIT ${offset + ',' + limit}`, [user[0].phone]);
     const [result_5dAll] = await connection.query(`SELECT * FROM result_5d WHERE phone = ? AND game = '${game}' ORDER BY id DESC `, [user[0].phone]);
 
     if (!result_5d[0]) {

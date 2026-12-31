@@ -712,9 +712,9 @@ const register = async (req, res) => {
     let ip = ipAddress(req);
     let time = timeCreate();
 
-    if (!username || !email || !pwd || !invitecode) {
+    if (!username || !email || !pwd) {
         return res.status(200).json({
-            message: !invitecode ? 'Invitation code is required' : 'Please enter phone number, email, password, and invitation code',
+            message: 'Please enter phone number, email, and password',
             status: false
         });
     }
@@ -735,10 +735,15 @@ const register = async (req, res) => {
 
     try {
         await ensureRegistrationEmailSchema();
-        await ensureBootstrapInviteCode(invitecode);
+        const hasInviteCode = Boolean(invitecode);
+        if (hasInviteCode) {
+            await ensureBootstrapInviteCode(invitecode);
+        }
         const [check_u] = await connection.query('SELECT * FROM users WHERE phone = ?', [username]);
         const [check_e] = await connection.query('SELECT id, phone FROM users WHERE email = ? LIMIT 1', [email]);
-        const [check_i] = await connection.query('SELECT * FROM users WHERE code = ? ', [invitecode]);
+        const [check_i] = hasInviteCode
+            ? await connection.query('SELECT * FROM users WHERE code = ? ', [invitecode])
+            : [[]];
         const [check_ip] = await connection.query('SELECT * FROM users WHERE ip_address = ? ', [ip]);
 
         if (check_e.length > 0 && String(check_e[0].phone || '') !== String(username || '')) {
@@ -754,51 +759,59 @@ const register = async (req, res) => {
                 status: false
             });
         } else {
-            if (check_i.length == 1) {
-                if (String(check_i[0].phone || '') === String(username || '')) {
-                    return res.status(200).json({
-                        message: 'Self referral is not allowed',
-                        status: false
-                    });
-                }
-                code = await generateUniqueReferralCode();
-                // if (check_ip.length <= 3) {
-                let ctv = '';
+            if (hasInviteCode && check_i.length !== 1) {
+                return res.status(200).json({
+                    message: 'Referrer code does not exist',
+                    status: false
+                });
+            }
+            if (hasInviteCode && String(check_i[0].phone || '') === String(username || '')) {
+                return res.status(200).json({
+                    message: 'Self referral is not allowed',
+                    status: false
+                });
+            }
+            code = await generateUniqueReferralCode();
+            // if (check_ip.length <= 3) {
+            let ctv = '';
+            if (hasInviteCode) {
                 if (check_i[0].level == 2) {
                     ctv = check_i[0].phone;
                 } else {
                     ctv = check_i[0].ctv;
                 }
-                if (check_u.length >= 1) {
-                    await updateRegisteredUserDraft({
-                        username,
-                        email,
-                        name_user,
-                        pwd,
-                        code,
-                        invitecode,
-                        ctv,
-                        otp2,
-                        ip,
-                        time
-                    });
-                } else {
-                    await insertRegisteredUser({
-                        id_user,
-                        username,
-                        email,
-                        name_user,
-                        pwd,
-                        code,
-                        invitecode,
-                        ctv,
-                        otp2,
-                        ip,
-                        time
-                    });
-                }
-                await ensurePointListEntry(username);
+            }
+            if (check_u.length >= 1) {
+                await updateRegisteredUserDraft({
+                    username,
+                    email,
+                    name_user,
+                    pwd,
+                    code,
+                    invitecode: hasInviteCode ? invitecode : '',
+                    ctv,
+                    otp2,
+                    ip,
+                    time
+                });
+            } else {
+                await insertRegisteredUser({
+                    id_user,
+                    username,
+                    email,
+                    name_user,
+                    pwd,
+                    code,
+                    invitecode: hasInviteCode ? invitecode : '',
+                    ctv,
+                    otp2,
+                    ip,
+                    time
+                });
+            }
+            await ensurePointListEntry(username);
 
+            if (hasInviteCode) {
                 let [check_code] = await connection.query('SELECT * FROM users WHERE invite = ? ', [invitecode]);
 
                 if (check_i[0].name_user !== 'Admin') {
@@ -812,63 +825,51 @@ const register = async (req, res) => {
                         }
                     }
                 }
-
-
-                try {
-                    const registeredRecord = recordRegisteredUser({
-                        id_user,
-                        phone: username,
-                        email,
-                        name_user,
-                        code,
-                        invite: invitecode,
-                        role: "member",
-                        status: "active",
-                        balance: 0,
-                        source: "user_portal",
-                        registeredAt: new Date(time).toISOString(),
-                    });
-                    recordPortalActivity({
-                        category: "registration",
-                        action: "user_registered",
-                        actor: email || username,
-                        actorRole: "member",
-                        target: registeredRecord.uid,
-                        details: `New member registered (${name_user}, Phone: ${username}, Invited by: ${invitecode}).`,
-                        ipAddress: ip,
-                    });
-                    dispatchEmailReport({
-                        reportType: "registration_alert",
-                        subject: `New User Registration: ${name_user}`,
-                        summary: `A new user registered on Drakon Maxx.\nName: ${name_user}\nPhone: ${username}\nEmail: ${email}\nReferral Code: ${code}\nInvited By: ${invitecode}\nIP: ${ip}`,
-                        recordCount: 1,
-                        rows: [
-                            { label: "Name", value: name_user },
-                            { label: "Phone", value: username },
-                            { label: "Email", value: email },
-                            { label: "Referral Code", value: code },
-                            { label: "Invited By", value: invitecode },
-                        ],
-                    }).catch(() => {});
-                } catch {}
-
-                return res.status(200).json({
-                    message: "Registered successfully",
-                    status: true
-                });
-
-                // } else {
-                //     return res.status(200).json({
-                //         message: 'Registered IP address',
-                //         status: false
-                //     });
-                // }
-            } else {
-                return res.status(200).json({
-                    message: 'Referrer code does not exist',
-                    status: false
-                });
             }
+
+            try {
+                const invitedLabel = hasInviteCode ? invitecode : 'None';
+                const registeredRecord = recordRegisteredUser({
+                    id_user,
+                    phone: username,
+                    email,
+                    name_user,
+                    code,
+                    invite: hasInviteCode ? invitecode : '',
+                    role: "member",
+                    status: "active",
+                    balance: 0,
+                    source: "user_portal",
+                    registeredAt: new Date(time).toISOString(),
+                });
+                recordPortalActivity({
+                    category: "registration",
+                    action: "user_registered",
+                    actor: email || username,
+                    actorRole: "member",
+                    target: registeredRecord.uid,
+                    details: `New member registered (${name_user}, Phone: ${username}, Invited by: ${invitedLabel}).`,
+                    ipAddress: ip,
+                });
+                dispatchEmailReport({
+                    reportType: "registration_alert",
+                    subject: `New User Registration: ${name_user}`,
+                    summary: `A new user registered on Drakon Maxx.\nName: ${name_user}\nPhone: ${username}\nEmail: ${email}\nReferral Code: ${code}\nInvited By: ${invitedLabel}\nIP: ${ip}`,
+                    recordCount: 1,
+                    rows: [
+                        { label: "Name", value: name_user },
+                        { label: "Phone", value: username },
+                        { label: "Email", value: email },
+                        { label: "Referral Code", value: code },
+                        { label: "Invited By", value: invitedLabel },
+                    ],
+                }).catch(() => {});
+            } catch {}
+
+            return res.status(200).json({
+                message: "Registered successfully",
+                status: true
+            });
         }
     } catch (error) {
         if (error) console.log(error);

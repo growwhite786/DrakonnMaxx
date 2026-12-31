@@ -5,6 +5,7 @@ import configViewEngine from "./config/configEngine.js";
 import routes from "./routes/web.js";
 import cronJobContronler from "./controllers/cronJobContronler.js";
 import socketIoController from "./controllers/socketIoController.js";
+import aviatorController from "./controllers/aviatorController.js";
 import path from "path";
 import { fileURLToPath } from "url";
 import cookieParser from "cookie-parser";
@@ -253,14 +254,15 @@ app.use((req, res, next) => {
 // init Web Routes
 routes.initWebRouter(app);
 
-if (!process.env.VERCEL && _SKIP_DB !== "true") {
+if (!process.env.VERCEL) {
   cronJobContronler.cronJobGame1p(io);
+  aviatorController.startAviatorLoop(io);
   socketIoController.sendMessageAdmin(io);
-} else if (_SKIP_DB === "true") {
-  socketIoController.sendMessageAdmin(io);
-  console.warn(
-    "[dev] SKIP_DB=true — cron jobs skipped; real-time notification sockets active",
-  );
+  if (_SKIP_DB === "true") {
+    console.warn(
+      "[dev] SKIP_DB=true — live game timers and Aviator running on mock DB",
+    );
+  }
 }
 
 // Rendering the portal selector view as fallback

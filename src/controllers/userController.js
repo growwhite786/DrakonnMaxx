@@ -568,10 +568,8 @@ const verifyCode = async (req, res) => {
     }
 }
 
-const aviator = async (req, res) => {
-    let auth = req.cookies.auth;
-    res.redirect(`https://jetx.asia/theninja/src/api/userapi.php?action=loginandregisterbyauth&token=${auth}`);
-    //res.redirect(`https://jetx.asia/#/jet/loginbyauth/${auth}`);
+const aviator = async (_req, res) => {
+    return res.redirect('/aviator');
 }
 
 const userInfo = async (req, res) => {

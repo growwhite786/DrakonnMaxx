@@ -52,6 +52,7 @@ const rosesPlus = async (auth, money) => {
 
     const [user] = await connection.query('SELECT `phone`, `code`, `invite` FROM users WHERE token = ? AND veri = 1  LIMIT 1 ', [auth]);
     let userInfo = user[0];
+    if (!userInfo || !userInfo.invite || !level0) return;
     const [f1] = await connection.query('SELECT `phone`, `code`, `invite`, `rank` FROM users WHERE code = ? AND veri = 1  LIMIT 1 ', [userInfo.invite]);
     if (money >= 10000) {
         if (f1.length > 0) {
@@ -122,16 +123,25 @@ const betK3 = async (req, res) => {
         let { listJoin, game, gameJoin, xvalue, money } = req.body;
         let auth = req.cookies.auth;
 
-        // let validate = await validateBet(join, list_join, x, money, game);
+        if (
+            !['1', '3', '5', '10'].includes(String(game)) ||
+            !['1', '2', '3', '4'].includes(String(gameJoin)) ||
+            !String(listJoin ?? '').trim() ||
+            !Number.isFinite(Number(xvalue)) || Number(xvalue) <= 0 ||
+            !Number.isFinite(Number(money)) || Number(money) <= 0
+        ) {
+            return res.status(200).json({
+                message: 'Invalid bet',
+                status: false
+            });
+        }
+        game = Number(game);
+        gameJoin = Number(gameJoin);
+        xvalue = Number(xvalue);
+        money = Number(money);
+        listJoin = String(listJoin);
 
-        // if (!validate) {
-        //     return res.status(200).json({
-        //         message: 'Đặt cược không hợp lệ',
-        //         status: false
-        //     });
-        // }
-
-        await ensureK3Round(Number(game));
+        await ensureK3Round(game);
         const [k3Now] = await connection.query(`SELECT period FROM k3 WHERE status = 0 AND game = ${game} ORDER BY CAST(period AS UNSIGNED) DESC, id DESC LIMIT 1 `);
         const [user] = await connection.query('SELECT `phone`, `code`, `invite`, `level`, `money` FROM users WHERE token = ? AND veri = 1  LIMIT 1 ', [auth]);
         if (k3Now.length < 1 || user.length < 1) {
@@ -511,30 +521,21 @@ async function funHanding(game, settlementPeriod = null) {
             let kq = String(k5dInfo.result).split('');
             let kq1 = kq[0] + kq[1];
             let kq2 = kq[1] + kq[2];
-            let kq3 = kq[0];
-            let kq4 = kq[2];
             let check = false;
 
             let array2 = sult[1].split('&');
             for (let i = 0; i < array2.length; i++) {
-                let newArr = array2[i].split('|')[0];
-                let newArr2 = array2[i].split('|')[1].split(',');
+                const pairParts = array2[i].split('|');
+                let newArr = pairParts[0] || '';
+                let newArr2 = (pairParts[1] || '').split(',');
                 let resultA1 = newArr.includes(String(kq1));
                 let resultA2 = newArr.includes(String(kq2));
-                let resultA3 = newArr2.includes(String(kq3));
-                let resultA4 = newArr2.includes(String(kq4));
-                if (!resultA1 && !resultA2) {
-                    if (!resultA3 && !resultA4) {
-                        await connection.execute(`UPDATE result_k3 SET status = 2 WHERE id = ? `, [id]);
-                    }
-                } else if (resultA1 && !resultA2) {
-                    let resultA4 = newArr2.includes(String(kq[2]));
-                    if (resultA4) {
+                if (resultA1 && !resultA2) {
+                    if (newArr2.includes(String(kq[2]))) {
                         check = true;
                     }
                 } else if (!resultA1 && resultA2) {
-                    let resultA3 = newArr2.includes(String(kq[0]));
-                    if (resultA3) {
+                    if (newArr2.includes(String(kq[0]))) {
                         check = true;
                     }
                 }
@@ -911,60 +912,29 @@ async function plusMoney(game, settledPeriod) {
             let kq1 = kq[0] + kq[1];
             let kq2 = kq[1] + kq[2];
             let array = orders.bet.split('@');
-            let arr1 = array[0].split(',');
-            let arr2 = array[1];
-            let arr3 = array[1].split('&');
+            let arr1 = (array[0] || '').split(',').filter(Boolean);
+            let arr2Raw = array[1] || '';
+            let arr3 = arr2Raw ? arr2Raw.split('&').filter(Boolean) : [];
+            const pairCount = arr3.length;
+            const totalUnits = Math.max(1, pairCount + arr1.length);
             for (let i = 0; i < arr1.length; i++) {
-                if(arr1[i] != "") {
-                    let check1 = arr1[i].includes(kq1);
-                    let check2 = arr1[i].includes(kq2);
-                    if (check1 || check2) {
-                        let lengthArr = 0;
-                        let count = 0;
-                        if (arr2.length > 0) {
-                            let arr = arr2.split('&');
-                            for (let i = 0; i < arr.length; i++) {
-                                arr2 = arr[i].split('|');
-                                count = arr2[1].split(',').length;
-                            }
-                            lengthArr = arr.length;
-                            count = count;
-                        }
-                        let total = orders.money / orders.amount / (lengthArr + arr1.length);
-                        nhan_duoc += total * 12.83;
-                    }
+                let check1 = arr1[i].includes(kq1);
+                let check2 = arr1[i].includes(kq2);
+                if (check1 || check2) {
+                    let total = orders.money / orders.amount / totalUnits;
+                    nhan_duoc += total * 12.83;
                 }
             }
-            arr2 = array[1];
             for (let i = 0; i < arr3.length; i++) {
-                if(arr3[i] != "") {
-                    let files = arr3[i].split('|');
-                    let check1 = files[0].includes(kq1);
-                    let check2 = files[0].includes(kq2);
-                    if (check1 || check2) {
-                        let lengthArr = 0;
-                        let count = 0;
-                        if (arr2.length > 0) {
-                            let arr = arr2.split('&');
-                            for (let i = 0; i < arr.length; i++) {
-                                arr2 = arr[i].split('|');
-                                count = arr2[1].split(',').length;
-                            }
-                            lengthArr = arr.length;
-                            count = count;
-                        }
-                        let bale = 0;
-                        for (let i = 0; i < arr1.length; i++) {
-                            if (arr1[i] != "") {
-                                bale = arr1.length;
-                            }
-                        }
-                        let total = orders.money / orders.amount / (lengthArr + bale);
-                        nhan_duoc += total * 69.12;
-                    }
+                let files = arr3[i].split('|');
+                let check1 = (files[0] || '').includes(kq1);
+                let check2 = (files[0] || '').includes(kq2);
+                if (check1 || check2) {
+                    let total = orders.money / orders.amount / totalUnits;
+                    nhan_duoc += total * 69.12;
                 }
             }
-            nhan_duoc -= orders.fee;
+            nhan_duoc = Math.max(0, nhan_duoc - orders.fee);
 
             await creditGamePayout({ table: 'result_k3', betId: id, phone, payout: nhan_duoc });
         }
@@ -1050,16 +1020,11 @@ async function plusMoney(game, settledPeriod) {
                 nhan_duoc += (total - orders.fee) * 8.64;
             }
             for (let i = 0; i < arr3.length; i++) {
-                if (arr1[i] != "") {
+                if (arr3[i] && arr3[i] != "") {
                     let check1 = kq.includes(arr3[i]);
-                    let bala = 0;
-                    for (let i = 0; i < arr1.length; i++) {
-                        if (arr1[i].length != "") {
-                            bala = arr1.length;
-                        }
-                    }
+                    let bala = arr1.filter((item) => item && item.length > 0).length;
                     if (!check1) {
-                        let total = (orders.money / (arr3.length + bala) / orders.amount);
+                        let total = (orders.money / Math.max(1, arr3.length + bala) / orders.amount);
                         nhan_duoc += total * 6.91 - orders.fee;
                     }
                 }
@@ -1152,11 +1117,13 @@ const listOrderOld = async (req, res) => {
 }
 
 const GetMyEmerdList = async (req, res) => {
-    let { gameJoin, pageno, pageto } = req.body;
+    let { gameJoin, pageno = 0, pageto = 10 } = req.body;
     let auth = req.cookies.auth;
+    const offset = Number(pageno);
+    const limit = Number(pageto);
 
     let checkGame = ['1', '3', '5', '10'].includes(String(gameJoin));
-    if (!checkGame || pageno < 0 || pageto < 0) {
+    if (!checkGame || !Number.isInteger(offset) || !Number.isInteger(limit) || offset < 0 || limit <= 0) {
         return res.status(200).json({
             code: 0,
             msg: "No more data",
@@ -1182,7 +1149,7 @@ const GetMyEmerdList = async (req, res) => {
             status: false
         });
     }
-    const [result_5d] = await connection.query(`SELECT * FROM result_k3 WHERE phone = ? AND game = '${game}' ORDER BY id DESC LIMIT ${Number(pageno) + ',' + Number(pageto)}`, [user[0].phone]);
+    const [result_5d] = await connection.query(`SELECT * FROM result_k3 WHERE phone = ? AND game = '${game}' ORDER BY id DESC LIMIT ${offset + ',' + limit}`, [user[0].phone]);
     const [result_5dAll] = await connection.query(`SELECT * FROM result_k3 WHERE phone = ? AND game = '${game}' ORDER BY id DESC `, [user[0].phone]);
 
     if (!result_5d[0]) {

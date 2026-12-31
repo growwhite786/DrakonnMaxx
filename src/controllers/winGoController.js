@@ -68,6 +68,7 @@ const rosesPlus = async (auth, money) => {
 
     const [user] = await connection.query('SELECT `phone`, `code`, `invite`, `user_level`, `total_money` FROM users WHERE token = ? AND veri = 1 LIMIT 1 ', [auth]);
     let userInfo = user[0];
+    if (!userInfo || !userInfo.invite) return;
     const [f1] = await connection.query('SELECT `phone`, `code`, `invite`, `rank`, `user_level`, `total_money` FROM users WHERE code = ? AND veri = 1 LIMIT 1 ', [userInfo.invite]);
 
     if (userInfo.total_money >= 100) {
@@ -75,8 +76,9 @@ const rosesPlus = async (auth, money) => {
             let infoF1 = f1[0];
             for (let levelIndex = 1; levelIndex <= 6; levelIndex++) {
                 let rosesF = 0;
-                if (infoF1.user_level >= levelIndex && infoF1.total_money >= 100) {
-                    rosesF = (money / 100) * level[levelIndex - 1].f1;
+                const levelRow = level[levelIndex - 1];
+                if (levelRow && infoF1.user_level >= levelIndex && infoF1.total_money >= 100) {
+                    rosesF = (money / 100) * levelRow.f1;
                     if (rosesF > 0) {
                         await connection.query('UPDATE users SET money = money + ?, roses_f = roses_f + ?, roses_today = roses_today + ? WHERE phone = ? ', [rosesF, rosesF, rosesF, infoF1.phone]);
                         let timeNow = Date.now();
@@ -236,12 +238,16 @@ const betWinGo = async (req, res) => {
     await ensureWinGoRound(gameJoin);
     const [winGoNow] = await connection.query(`SELECT period FROM wingo WHERE status = 0 AND game = '${gameJoin}' ORDER BY CAST(period AS UNSIGNED) DESC, id DESC LIMIT 1 `);
     const [user] = await connection.query('SELECT `phone`, `code`, `invite`, `level`, `money` FROM users WHERE token = ? AND veri = 1  LIMIT 1 ', [auth]);
-    if (!winGoNow[0] || !user[0] || !isNumber(x) || !isNumber(money)) {
+    const allowedJoins = new Set(['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'l', 'n', 't', 'd', 'x']);
+    if (!winGoNow[0] || !user[0] || !allowedJoins.has(String(join)) || !isNumber(String(x)) || !isNumber(String(money))) {
         return res.status(200).json({
             message: 'Error!',
             status: false
         });
     }
+    join = String(join);
+    x = Number(x);
+    money = Number(money);
 
     let userInfo = user[0];
     let period = winGoNow[0].period;

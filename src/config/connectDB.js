@@ -422,6 +422,147 @@ const createMockConnection = () => {
     },
   ];
 
+  const makeGameBasePeriod = () => {
+    const d = new Date();
+    const y = String(d.getFullYear());
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return Number(`${y}${m}${day}10000`);
+  };
+  const basePeriod = makeGameBasePeriod();
+  const seedRoundRows = (games, resultFn) => {
+    const rows = [];
+    let id = 1;
+    for (const game of games) {
+      for (let i = 0; i < 15; i += 1) {
+        rows.push({
+          id: id++,
+          period: String(basePeriod + i),
+          ...resultFn(i),
+          game,
+          status: 1,
+          time: nowTs - (15 - i) * 60000,
+        });
+      }
+      rows.push({
+        id: id++,
+        period: String(basePeriod + 15),
+        ...resultFn(-1),
+        game,
+        status: 0,
+        time: nowTs,
+      });
+    }
+    return rows;
+  };
+  const wingoRounds = seedRoundRows(["wingo", "wingo3", "wingo5", "wingo10"], (i) => ({
+    amount: i < 0 ? 0 : (i * 7 + 3) % 10,
+  }));
+  const k3Rounds = seedRoundRows([1, 3, 5, 10], (i) => ({
+    result: i < 0 ? "0" : `${((i * 2) % 6) + 1}${((i * 3 + 1) % 6) + 1}${((i * 5 + 2) % 6) + 1}`,
+  }));
+  const k5dRounds = seedRoundRows([1, 3, 5, 10], (i) => ({
+    result: i < 0 ? "0" : `${(i + 1) % 10}${(i * 3 + 2) % 10}${(i * 7 + 4) % 10}${(i * 9 + 1) % 10}${(i * 5 + 6) % 10}`,
+  }));
+  const minutes1Bets = [];
+  const resultK3Bets = [];
+  const result5dBets = [];
+  const gameRoundExecutions = new Map();
+  const rosesRows = [];
+  const turnOverRows = [];
+  const activeLocks = new Set();
+
+  const getRoundStore = (table) => {
+    const t = String(table || "").replace(/[`"' ]/g, "").toLowerCase();
+    if (t === "wingo") return wingoRounds;
+    if (t === "k3") return k3Rounds;
+    if (t === "5d") return k5dRounds;
+    return null;
+  };
+  const getBetStore = (table) => {
+    const t = String(table || "").replace(/[`"' ]/g, "").toLowerCase();
+    if (t === "minutes_1") return minutes1Bets;
+    if (t === "result_k3") return resultK3Bets;
+    if (t === "result_5d") return result5dBets;
+    return null;
+  };
+  const nextRowId = (rows) => rows.reduce((m, r) => Math.max(m, Number(r.id || 0)), 0) + 1;
+  const parseSetAssignments = (setSql, params, startIdx = 0) => {
+    const updates = [];
+    let pIdx = startIdx;
+    const parts = setSql.split(",");
+    for (const raw of parts) {
+      const assign = raw.trim();
+      if (!assign) continue;
+      const mParam = assign.match(/^`?([a-z0-9_]+)`?\s*=\s*\?$/i);
+      if (mParam) {
+        updates.push([mParam[1], params[pIdx++]]);
+        continue;
+      }
+      const mLit = assign.match(/^`?([a-z0-9_]+)`?\s*=\s*(['"]?)([^'"]*)\2$/i);
+      if (mLit) {
+        const rawVal = mLit[3];
+        const val = mLit[2] ? rawVal : (isNaN(Number(rawVal)) ? rawVal : Number(rawVal));
+        updates.push([mLit[1], val]);
+      }
+    }
+    return { updates, nextIdx: pIdx };
+  };
+  const extractWhereConditions = (sql, params, startIdx = 0) => {
+    const whereMatch = sql.match(/\bwhere\s+([\s\S]+?)(?:\s+group\s+by\b|\s+order\s+by\b|\s+limit\b|\s+for\s+update\b|$)/i);
+    if (!whereMatch) return { conditions: [], nextIdx: startIdx };
+    const whereSql = whereMatch[1].trim();
+    const parts = whereSql.split(/\s+and\s+/i);
+    const conditions = [];
+    let pIdx = startIdx;
+    for (const raw of parts) {
+      const part = raw.trim().replace(/^\(+|\)+$/g, "").trim();
+      if (!part) continue;
+      let m;
+      if ((m = part.match(/^`?([a-z0-9_]+)`?\s+in\s*\(([^)]+)\)$/i))) {
+        const tokens = m[2].split(",").map((s) => s.trim());
+        const vals = tokens.map((tok) => (tok === "?" ? params[pIdx++] : tok.replace(/^['"]|['"]$/g, "")));
+        conditions.push((row) => vals.map(String).includes(String(row[m[1]])));
+      } else if ((m = part.match(/^`?([a-z0-9_]+)`?\s*!=\s*\?$/i))) {
+        const v = params[pIdx++];
+        conditions.push((row) => String(row[m[1]]) !== String(v));
+      } else if ((m = part.match(/^`?([a-z0-9_]+)`?\s*=\s*\?$/i))) {
+        const v = params[pIdx++];
+        conditions.push((row) => String(row[m[1]]) === String(v));
+      } else if ((m = part.match(/^`?([a-z0-9_]+)`?\s*!=\s*(['"]?)([^'"]*)\2$/i))) {
+        const v = m[3];
+        conditions.push((row) => String(row[m[1]]) !== String(v));
+      } else if ((m = part.match(/^`?([a-z0-9_]+)`?\s*=\s*(['"]?)([^'"]*)\2$/i))) {
+        const v = m[3];
+        conditions.push((row) => String(row[m[1]]) === String(v));
+      }
+    }
+    return { conditions, nextIdx: pIdx };
+  };
+  const parseLimit = (sql, params, startIdx) => {
+    const mParam = sql.match(/\blimit\s+\?\s*,\s*\?/i);
+    if (mParam) {
+      return {
+        offset: Math.max(0, Number(params[startIdx] || 0)),
+        limit: Math.max(0, Number(params[startIdx + 1] || 0)),
+        nextIdx: startIdx + 2,
+      };
+    }
+    const mSingleParam = sql.match(/\blimit\s+\?/i);
+    if (mSingleParam) {
+      return { offset: 0, limit: Math.max(0, Number(params[startIdx] || 0)), nextIdx: startIdx + 1 };
+    }
+    const mLitTwo = sql.match(/\blimit\s+(\d+)\s*,\s*(\d+)/i);
+    if (mLitTwo) {
+      return { offset: Number(mLitTwo[1]), limit: Number(mLitTwo[2]), nextIdx: startIdx };
+    }
+    const mLitOne = sql.match(/\blimit\s+(\d+)/i);
+    if (mLitOne) {
+      return { offset: 0, limit: Number(mLitOne[1]), nextIdx: startIdx };
+    }
+    return { offset: 0, limit: null, nextIdx: startIdx };
+  };
+
   const selectUsers = (sql, params = []) => {
     let rows = users;
     if (/count\(\s*(?:\*|id)\s*\)\s+as\s+total/i.test(sql)) {
@@ -567,6 +708,11 @@ const createMockConnection = () => {
   };
 
   const updateUsers = (sql, params = []) => {
+    if (/^\s*update\s+`?users`?\s+set\s+`?roses_today`?\s*=\s*\?\s*$/i.test(sql)) {
+      users.forEach((entry) => { entry.roses_today = Number(params[0] || 0); });
+      return [{ affectedRows: users.length }, []];
+    }
+
     const simpleUpdate = sql.match(/^\s*update\s+`?users`?\s+set\s+(.+?)\s+where\s+`?phone`?\s*=\s*\?\s*$/i);
     if (simpleUpdate) {
       const assignments = simpleUpdate[1].split(",").map((assignment) => assignment.trim());
@@ -670,36 +816,75 @@ const createMockConnection = () => {
       }
       return [{ affectedRows: user ? 1 : 0 }, []];
     }
-    if (/set\s+money\s*=\s*money\s*-\s*\?\s+where\s+token\s*=\s*\?/i.test(sql)) {
+    if (/set\s+`?money`?\s*=\s*`?money`?\s*-\s*\?\s+where\s+`?token`?\s*=\s*\?/i.test(sql)) {
+      const [amount, token] = params;
+      const numAmount = Number(amount || 0);
+      const user = users.find((entry) => entry.token === token);
+      if (!user) return [{ affectedRows: 0 }, []];
+      if (/and\s+`?veri`?\s*=\s*1/i.test(sql) && Number(user.veri) !== 1) return [{ affectedRows: 0 }, []];
+      if (/and\s+`?money`?\s*>=\s*\?/i.test(sql)) {
+        const minMoney = Number(params[2] ?? numAmount);
+        if (Number(user.money || 0) < minMoney) return [{ affectedRows: 0 }, []];
+      }
+      user.money = Number((Number(user.money || 0) - numAmount).toFixed(2));
+      return [{ affectedRows: 1 }, []];
+    }
+    if (/set\s+`?money`?\s*=\s*`?money`?\s*\+\s*\?\s+where\s+`?token`?\s*=\s*\?/i.test(sql)) {
       const [amount, token] = params;
       const user = users.find((entry) => entry.token === token);
-      if (user) user.money = Number(user.money || 0) - Number(amount || 0);
+      if (user) user.money = Number((Number(user.money || 0) + Number(amount || 0)).toFixed(2));
       return [{ affectedRows: user ? 1 : 0 }, []];
     }
-    if (/set\s+money\s*=\s*money\s*\+\s*\?\s+where\s+token\s*=\s*\?/i.test(sql)) {
-      const [amount, token] = params;
-      const user = users.find((entry) => entry.token === token);
-      if (user) user.money = Number(user.money || 0) + Number(amount || 0);
-      return [{ affectedRows: user ? 1 : 0 }, []];
-    }
-    if (/set\s+money\s*=\s*money\s*\+\s*\?\s+where\s+id_user\s*=\s*\?/i.test(sql)) {
+    if (/set\s+`?money`?\s*=\s*`?money`?\s*\+\s*\?\s+where\s+`?id_user`?\s*=\s*\?/i.test(sql)) {
       const [amount, idUser] = params;
       const user = users.find((entry) => String(entry.id_user) === String(idUser));
-      if (user) user.money = Number(user.money || 0) + Number(amount || 0);
+      if (user) user.money = Number((Number(user.money || 0) + Number(amount || 0)).toFixed(2));
       return [{ affectedRows: user ? 1 : 0 }, []];
     }
-    if (/set\s+money\s*=\s*money\s*-\s*\?\s+where\s+id_user\s*=\s*\?/i.test(sql)) {
+    if (/set\s+`?money`?\s*=\s*`?money`?\s*-\s*\?\s+where\s+`?id_user`?\s*=\s*\?/i.test(sql)) {
       const [amount, idUser] = params;
       const user = users.find((entry) => String(entry.id_user) === String(idUser));
-      if (user) user.money = Number(user.money || 0) - Number(amount || 0);
+      if (user) user.money = Number((Number(user.money || 0) - Number(amount || 0)).toFixed(2));
       return [{ affectedRows: user ? 1 : 0 }, []];
     }
-    if (/set\s+money\s*=\s*(?:coalesce\(\s*money\s*,\s*0\s*\)|`?money`?)\s*\+\s*\?.*?where\s+`?phone`?\s*=\s*\?/i.test(sql)) {
+    if (/set\s+`?money`?\s*=\s*`?money`?\s*\+\s*\?,\s*`?roses_f1`?\s*=\s*`?roses_f1`?\s*\+\s*\?/i.test(sql)) {
+      const [amount, rosesF1, rosesF, rosesToday, phone] = params;
+      const user = users.find((entry) => phoneMatches(entry.phone, phone));
+      if (user) {
+        user.money = Number((Number(user.money || 0) + Number(amount || 0)).toFixed(2));
+        user.roses_f1 = Number(user.roses_f1 || 0) + Number(rosesF1 || 0);
+        user.roses_f = Number(user.roses_f || 0) + Number(rosesF || 0);
+        user.roses_today = Number(user.roses_today || 0) + Number(rosesToday || 0);
+      }
+      return [{ affectedRows: user ? 1 : 0 }, []];
+    }
+    if (/set\s+`?money`?\s*=\s*`?money`?\s*\+\s*\?,\s*`?roses_f`?\s*=\s*`?roses_f`?\s*\+\s*\?/i.test(sql)) {
+      if (params.length === 4) {
+        const [amount, rosesF, rosesToday, phone] = params;
+        const user = users.find((entry) => phoneMatches(entry.phone, phone));
+        if (user) {
+          user.money = Number((Number(user.money || 0) + Number(amount || 0)).toFixed(2));
+          user.roses_f = Number(user.roses_f || 0) + Number(rosesF || 0);
+          user.roses_today = Number(user.roses_today || 0) + Number(rosesToday || 0);
+        }
+        return [{ affectedRows: user ? 1 : 0 }, []];
+      }
+      const [amount, rosesF, rosesF1, rosesToday, phone] = params;
+      const user = users.find((entry) => phoneMatches(entry.phone, phone) && Number(entry.status) === 1 && Number(entry.veri) === 1);
+      if (user) {
+        user.money = Number((Number(user.money || 0) + Number(amount || 0)).toFixed(2));
+        user.roses_f = Number(user.roses_f || 0) + Number(rosesF || 0);
+        user.roses_f1 = Number(user.roses_f1 || 0) + Number(rosesF1 || 0);
+        user.roses_today = Number(user.roses_today || 0) + Number(rosesToday || 0);
+      }
+      return [{ affectedRows: user ? 1 : 0 }, []];
+    }
+    if (/set\s+`?money`?\s*=\s*(?:coalesce\(\s*money\s*,\s*0\s*\)|`?money`?)\s*\+\s*\?.*?where\s+`?phone`?\s*=\s*\?/i.test(sql)) {
       const amount = Number(params[0] || 0);
       const phone = params[params.length - 1];
       const user = users.find((entry) => phoneMatches(entry.phone, phone));
       if (user) {
-        user.money = Number(user.money || 0) + amount;
+        user.money = Number((Number(user.money || 0) + amount).toFixed(2));
         if (/total_money/i.test(sql)) {
           user.total_money = Number(user.total_money || 0) + amount;
         }
@@ -715,17 +900,6 @@ const createMockConnection = () => {
       const [id] = params;
       const user = users.find((entry) => Number(entry.id) === Number(id));
       if (user) user.status = nextStatus;
-      return [{ affectedRows: user ? 1 : 0 }, []];
-    }
-    if (/set\s+money\s*=\s*money\s*\+\s*\?,\s*roses_f\s*=\s*roses_f\s*\+\s*\?/i.test(sql)) {
-      const [amount, rosesF, rosesF1, rosesToday, phone] = params;
-      const user = users.find((entry) => phoneMatches(entry.phone, phone) && Number(entry.status) === 1 && Number(entry.veri) === 1);
-      if (user) {
-        user.money = Number(user.money || 0) + Number(amount || 0);
-        user.roses_f = Number(user.roses_f || 0) + Number(rosesF || 0);
-        user.roses_f1 = Number(user.roses_f1 || 0) + Number(rosesF1 || 0);
-        user.roses_today = Number(user.roses_today || 0) + Number(rosesToday || 0);
-      }
       return [{ affectedRows: user ? 1 : 0 }, []];
     }
     if (/update\s+users\s+set\s+name_user\s*=\s*\?,\s*password\s*=\s*\?/i.test(sql)) {
@@ -975,11 +1149,103 @@ const createMockConnection = () => {
     return [{ affectedRows: 1, insertId: referralLevelIncome.length }, []];
   };
 
+  const handleRoundSelect = (table, sql, params = []) => {
+    const store = getRoundStore(table);
+    if (!store) return null;
+
+    if (/inner\s+join\s*\(\s*select\s+max\(id\)\s+as\s+id\s+from\s+/i.test(sql)) {
+      const innerMatch = sql.match(/\(\s*select\s+max\(id\)\s+as\s+id\s+from\s+`?[a-z0-9_]+`?\s+where\s+([\s\S]+?)\s+group\s+by\s+period\s*\)/i);
+      let pIdx = 0;
+      let filtered = [...store];
+      if (innerMatch) {
+        const parsed = extractWhereConditions(`WHERE ${innerMatch[1]}`, params, pIdx);
+        pIdx = parsed.nextIdx;
+        filtered = filtered.filter((row) => parsed.conditions.every((fn) => fn(row)));
+      }
+      const byPeriod = new Map();
+      for (const row of filtered) {
+        const key = String(row.period);
+        const cur = byPeriod.get(key);
+        if (!cur || Number(row.id) > Number(cur.id)) byPeriod.set(key, row);
+      }
+      let results = [...byPeriod.values()].sort(
+        (a, b) => Number(b.period) - Number(a.period) || Number(b.id) - Number(a.id),
+      );
+      const outerLimit = parseLimit(sql, params, pIdx);
+      if (outerLimit.limit !== null) {
+        results = results.slice(outerLimit.offset, outerLimit.offset + outerLimit.limit);
+      }
+      return [results.map((r) => clone(r)), []];
+    }
+
+    const { conditions, nextIdx } = extractWhereConditions(sql, params, 0);
+    let filtered = store.filter((row) => conditions.every((fn) => fn(row)));
+
+    if (/count\(\s*distinct\s+`?period`?\s*\)\s+as\s+total/i.test(sql)) {
+      return [[{ total: new Set(filtered.map((r) => String(r.period))).size }], []];
+    }
+    if (/count\(\s*(?:\*|id)\s*\)\s+as\s+total/i.test(sql)) {
+      return [[{ total: filtered.length }], []];
+    }
+
+    if (/order\s+by\s+cast\([^)]*period[^)]*\)\s+desc/i.test(sql)) {
+      filtered = [...filtered].sort((a, b) => Number(b.period) - Number(a.period) || Number(b.id) - Number(a.id));
+    } else if (/order\s+by\s+id\s+desc/i.test(sql)) {
+      filtered = [...filtered].sort((a, b) => Number(b.id) - Number(a.id));
+    }
+
+    const lim = parseLimit(sql, params, nextIdx);
+    if (lim.limit !== null) {
+      filtered = filtered.slice(lim.offset, lim.offset + lim.limit);
+    }
+    return [filtered.map((r) => pickFields(r, sql)), []];
+  };
+
+  const handleBetSelect = (table, sql, params = []) => {
+    const store = getBetStore(table);
+    if (!store) return null;
+
+    const { conditions, nextIdx } = extractWhereConditions(sql, params, 0);
+    let filtered = store.filter((row) => conditions.every((fn) => fn(row)));
+
+    if (/sum\(\s*`?money`?\s*\)\s+as\s+total_money/i.test(sql)) {
+      const totalMoney = filtered.reduce((sum, r) => sum + Number(r.money || 0), 0);
+      return [[{ total_money: totalMoney }], []];
+    }
+    if (/sum\(\s*`?money`?\s*\)\s+as\s+total/i.test(sql)) {
+      const total = filtered.reduce((sum, r) => sum + Number(r.money || 0), 0);
+      return [[{ total }], []];
+    }
+    if (/count\(\s*(?:\*|id)\s*\)\s+as\s+total/i.test(sql)) {
+      return [[{ total: filtered.length }], []];
+    }
+
+    if (/order\s+by\s+id\s+desc/i.test(sql)) {
+      filtered = [...filtered].sort((a, b) => Number(b.id) - Number(a.id));
+    }
+
+    const lim = parseLimit(sql, params, nextIdx);
+    if (lim.limit !== null) {
+      filtered = filtered.slice(lim.offset, lim.offset + lim.limit);
+    }
+    return [filtered.map((r) => pickFields(r, sql)), []];
+  };
+
   const runMockQuery = async (sql, params = []) => {
     if (/select\s+1\s*\+\s*1\s+as\s+solution/i.test(sql)) {
       return [[{ solution: 2 }], []];
     }
-    if (/information_schema\.columns/i.test(sql)) {
+    if (/select\s+get_lock\(/i.test(sql)) {
+      const lockName = String(params[0] || "");
+      activeLocks.add(lockName);
+      return [[{ acquired: 1 }], []];
+    }
+    if (/select\s+release_lock\(/i.test(sql)) {
+      const lockName = String(params[0] || "");
+      activeLocks.delete(lockName);
+      return [[{ released: 1 }], []];
+    }
+    if (/information_schema\.(columns|statistics)/i.test(sql)) {
       return [[{ count: 1, DATA_TYPE: "varchar" }], []];
     }
     if (/^\s*show\s+columns\s+from\s+`?users`?/i.test(sql)) {
@@ -997,7 +1263,145 @@ const createMockConnection = () => {
     if (/^\s*show\s+index\s+from\s+`?users`?/i.test(sql)) {
       return [[{ Key_name: 'uq_users_email', Column_name: 'email', Non_unique: 0 }], []];
     }
-    if (/^\s*create\s+table/i.test(sql) || /^\s*alter\s+table/i.test(sql) || /^\s*delete\s+from/i.test(sql)) {
+    if (/^\s*create\s+table/i.test(sql) || /^\s*alter\s+table/i.test(sql)) {
+      return [{ affectedRows: 0 }, []];
+    }
+    // game_round_executions scheduler locks
+    if (/^\s*insert\s+ignore\s+into\s+`?game_round_executions`?/i.test(sql)) {
+      const key = `${params[0]}:${Number(params[1])}:${String(params[2])}`;
+      if (gameRoundExecutions.has(key)) return [{ affectedRows: 0 }, []];
+      gameRoundExecutions.set(key, Number(params[3] || Date.now()));
+      return [{ affectedRows: 1 }, []];
+    }
+    if (/^\s*delete\s+from\s+`?game_round_executions`?/i.test(sql)) {
+      const key = `${params[0]}:${Number(params[1])}:${String(params[2])}`;
+      const existed = gameRoundExecutions.delete(key);
+      return [{ affectedRows: existed ? 1 : 0 }, []];
+    }
+    // Round table DELETE / INSERT / UPDATE / SELECT (wingo, k3, 5d)
+    const delRoundMatch = sql.match(/^\s*delete\s+from\s+`?(wingo|k3|5d)`?\s+/i);
+    if (delRoundMatch) {
+      const store = getRoundStore(delRoundMatch[1]);
+      const { conditions } = extractWhereConditions(sql, params, 0);
+      let removed = 0;
+      for (let i = store.length - 1; i >= 0; i -= 1) {
+        if (conditions.every((fn) => fn(store[i]))) {
+          store.splice(i, 1);
+          removed += 1;
+        }
+      }
+      return [{ affectedRows: removed }, []];
+    }
+    const delBetMatch = sql.match(/^\s*delete\s+from\s+`?(minutes_1|result_k3|result_5d)`?\s+/i);
+    if (delBetMatch) {
+      const store = getBetStore(delBetMatch[1]);
+      const { conditions } = extractWhereConditions(sql, params, 0);
+      let removed = 0;
+      for (let i = store.length - 1; i >= 0; i -= 1) {
+        if (conditions.every((fn) => fn(store[i]))) {
+          store.splice(i, 1);
+          removed += 1;
+        }
+      }
+      return [{ affectedRows: removed }, []];
+    }
+    const insRoundMatch = sql.match(/^\s*insert\s+into\s+`?(wingo|k3|5d)`?\s*\(([^)]+)\)\s*values\s*\(([^)]+)\)/i);
+    if (insRoundMatch) {
+      const store = getRoundStore(insRoundMatch[1]);
+      const cols = insRoundMatch[2].split(",").map((c) => c.replace(/[`"' ]/g, "").trim());
+      const vals = insRoundMatch[3].split(",").map((v) => v.trim());
+      const row = { id: nextRowId(store) };
+      let pIdx = 0;
+      cols.forEach((col, i) => {
+        const tok = vals[i];
+        if (tok === "?") row[col] = params[pIdx++];
+        else if (/^['"].*['"]$/.test(tok)) row[col] = tok.slice(1, -1);
+        else row[col] = Number(tok);
+      });
+      if (row.period !== undefined) row.period = String(row.period);
+      if (row.status !== undefined) row.status = Number(row.status);
+      store.push(row);
+      return [{ affectedRows: 1, insertId: row.id }, []];
+    }
+    const insBetMatch = sql.match(/^\s*insert\s+into\s+`?(minutes_1|result_k3|result_5d)`?\s+set\s+([\s\S]+)$/i);
+    if (insBetMatch) {
+      const store = getBetStore(insBetMatch[1]);
+      const { updates } = parseSetAssignments(insBetMatch[2], params, 0);
+      const row = { id: nextRowId(store), get: 0, result: "" };
+      for (const [k, v] of updates) {
+        row[k] = v;
+      }
+      if (row.stage !== undefined) row.stage = String(row.stage);
+      if (row.status !== undefined) row.status = Number(row.status);
+      if (row.money !== undefined) row.money = Number(row.money);
+      store.push(row);
+      return [{ affectedRows: 1, insertId: row.id }, []];
+    }
+    const updRoundMatch = sql.match(/^\s*update\s+`?(wingo|k3|5d)`?\s+set\s+([\s\S]+?)\s+where\s+([\s\S]+)$/i);
+    if (updRoundMatch) {
+      const store = getRoundStore(updRoundMatch[1]);
+      const { updates, nextIdx } = parseSetAssignments(updRoundMatch[2], params, 0);
+      const { conditions } = extractWhereConditions(`WHERE ${updRoundMatch[3]}`, params, nextIdx);
+      let affectedRows = 0;
+      for (const row of store) {
+        if (conditions.every((fn) => fn(row))) {
+          for (const [k, v] of updates) row[k] = k === "period" ? String(v) : v;
+          affectedRows += 1;
+        }
+      }
+      return [{ affectedRows }, []];
+    }
+    const updBetMatch = sql.match(/^\s*update\s+`?(minutes_1|result_k3|result_5d)`?\s+set\s+([\s\S]+?)\s+where\s+([\s\S]+)$/i);
+    if (updBetMatch) {
+      const store = getBetStore(updBetMatch[1]);
+      const { updates, nextIdx } = parseSetAssignments(updBetMatch[2], params, 0);
+      const { conditions } = extractWhereConditions(`WHERE ${updBetMatch[3]}`, params, nextIdx);
+      let affectedRows = 0;
+      for (const row of store) {
+        if (conditions.every((fn) => fn(row))) {
+          for (const [k, v] of updates) row[k] = k === "stage" ? String(v) : v;
+          affectedRows += 1;
+        }
+      }
+      return [{ affectedRows }, []];
+    }
+    if (/^\s*insert\s+into\s+`?roses`?\s+set\s+/i.test(sql)) {
+      const setPart = sql.match(/set\s+([\s\S]+)$/i)?.[1] || "";
+      const { updates } = parseSetAssignments(setPart, params, 0);
+      const row = { id: nextRowId(rosesRows) };
+      for (const [k, v] of updates) row[k] = v;
+      rosesRows.push(row);
+      return [{ affectedRows: 1, insertId: row.id }, []];
+    }
+    if (/^\s*insert\s+into\s+`?turn_over`?/i.test(sql)) {
+      const [phone, code, invite, daily, total] = params;
+      const existing = turnOverRows.find((r) => phoneMatches(r.phone, phone));
+      if (existing) {
+        existing.daily_turn_over = Number(existing.daily_turn_over || 0) + Number(daily || 0);
+        existing.total_turn_over = Number(existing.total_turn_over || 0) + Number(total || 0);
+      } else {
+        turnOverRows.push({
+          id: nextRowId(turnOverRows),
+          phone,
+          code,
+          invite,
+          daily_turn_over: Number(daily || 0),
+          total_turn_over: Number(total || 0),
+        });
+      }
+      return [{ affectedRows: 1 }, []];
+    }
+    if (/^\s*update\s+`?point_list`?\s+set\s+`?money`?\s*=\s*\?/i.test(sql)) {
+      pointLists.forEach((p) => { p.money = Number(params[0] || 0); });
+      return [{ affectedRows: pointLists.length }, []];
+    }
+    if (/^\s*delete\s+from\s+`?bank_recharge`?/i.test(sql)) {
+      const id = params[0];
+      const idx = bankRecharges.findIndex((b) => b.type === "momo" && Number(b.id) === Number(id));
+      if (idx >= 0) bankRecharges.splice(idx, 1);
+      return [{ affectedRows: idx >= 0 ? 1 : 0 }, []];
+    }
+    if (/^\s*delete\s+from/i.test(sql)) {
       return [{ affectedRows: 0 }, []];
     }
     if (/^\s*select/i.test(sql) && /from\s+`?users`?/i.test(sql)) {
@@ -1008,6 +1412,14 @@ const createMockConnection = () => {
     }
     if (/^\s*select/i.test(sql) && /from\s+point_list/i.test(sql)) {
       return [selectPointList(sql, params), []];
+    }
+    const selRoundMatch = sql.match(/^\s*select[\s\S]*?\bfrom\s+`?(wingo|k3|5d)`?\b/i);
+    if (selRoundMatch) {
+      return handleRoundSelect(selRoundMatch[1], sql, params);
+    }
+    const selBetMatch = sql.match(/^\s*select[\s\S]*?\bfrom\s+`?(minutes_1|result_k3|result_5d)`?\b/i);
+    if (selBetMatch) {
+      return handleBetSelect(selBetMatch[1], sql, params);
     }
     if (/^\s*select/i.test(sql) && /from\s+`?recharge`?/i.test(sql)) {
       let filtered = [...recharges];
@@ -1073,15 +1485,6 @@ const createMockConnection = () => {
     if (/^\s*select/i.test(sql) && /from\s+`?level`?/i.test(sql)) {
       return [levels.map((r) => clone(r)), []];
     }
-    if (/^\s*select/i.test(sql) && /from\s+minutes_1/i.test(sql) && /sum\(\s*money\s*\)\s+as\s+total/i.test(sql)) {
-      return [[{ total: 42850 }], []];
-    }
-    if (/^\s*select/i.test(sql) && /from\s+(?:minutes_1|result_k3|result_5d|wingo|k3|5d)/i.test(sql) && /count\(\s*(?:\*|id)\s*\)\s+as\s+total/i.test(sql)) {
-      if (/minutes_1/i.test(sql)) return [[{ total: 148 }], []];
-      if (/result_k3/i.test(sql)) return [[{ total: 96 }], []];
-      if (/result_5d/i.test(sql)) return [[{ total: 74 }], []];
-      return [[{ total: 0 }], []];
-    }
     if (/^\s*select/i.test(sql) && /from\s+fixed_deposits/i.test(sql)) {
       return [selectFixedDeposits(sql, params), []];
     }
@@ -1125,12 +1528,6 @@ const createMockConnection = () => {
         return [{ affectedRows: 1 }, []];
       }
       return [{ affectedRows: 0 }, []];
-    }
-    if (/^\s*delete\s+from\s+`?bank_recharge`?/i.test(sql)) {
-      const id = params[0];
-      const idx = bankRecharges.findIndex((b) => b.type === "momo" && Number(b.id) === Number(id));
-      if (idx >= 0) bankRecharges.splice(idx, 1);
-      return [{ affectedRows: idx >= 0 ? 1 : 0 }, []];
     }
     if (/^\s*insert\s+into\s+`?bank_recharge`?/i.test(sql)) {
       const newRow = {

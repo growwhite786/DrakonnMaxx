@@ -8,6 +8,7 @@ import adminController from '../controllers/admin.js';
 import dailyController from '../controllers/dailyController.js';
 import k5Controller from '../controllers/k5Controller.js';
 import k3Controller from '../controllers/k3Controller.js';
+import aviatorController from '../controllers/aviatorController.js';
 import paymentController from '../controllers/paymentController.js';
 import gameAccessController from '../controllers/gameAccessController.js';
 import * as platformController from '../controllers/platformController.js';
@@ -107,7 +108,10 @@ const initWebRouter = (app) => {
     // login | register 
     router.post('/api/webapi/login', accountController.login); // login
     router.post('/api/webapi/register', accountController.register); // register
-    router.get('/aviator', middlewareController, userController.aviator);
+    router.get('/aviator', middlewareController, gameAccessController.requireEnabledPage, aviatorController.aviatorPage);
+    router.get('/api/webapi/aviator/state', middlewareController, aviatorController.getAviatorState);
+    router.post('/api/webapi/aviator/bet', middlewareController, gameAccessController.requireEnabledBet, aviatorController.placeAviatorBet);
+    router.post('/api/webapi/aviator/cashout', middlewareController, aviatorController.cashoutAviatorBet);
     router.get('/api/webapi/GetUserInfo', middlewareController, userController.userInfo); // get info account
     router.put('/api/webapi/change/userInfo', middlewareController, userController.changeUser); // get info account
     router.put('/api/webapi/change/pass', middlewareController, userController.changePassword); // get info account
