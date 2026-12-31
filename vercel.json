@@ -1,4 +1,3 @@
-
 {
   "version": 2,
   "builds": [
@@ -9,16 +8,39 @@
         "includeFiles": [
           "src/views/**",
           "src/public/**",
+          "public/**",
           ".well-known/**",
-          "node_modules/ejs/**"
+          "firebase-applet-config.json",
+          "node_modules/ejs/**",
+          "node_modules/flag-icons/flags/4x3/**"
         ]
       }
     }
   ],
   "routes": [
     {
+      "src": "/admin(?:/.*)?",
+      "dest": "/api/index.js"
+    },
+    {
+      "src": "/admin-portal(?:/.*)?",
+      "dest": "/api/index.js"
+    },
+    {
+      "src": "/admin-page(?:/.*)?",
+      "dest": "/api/index.js"
+    },
+    {
+      "src": "/api/admin(?:/.*)?",
+      "dest": "/api/index.js"
+    },
+    {
+      "src": "/api/webapi/admin(?:/.*)?",
+      "dest": "/api/index.js"
+    },
+    {
       "src": "/(.*)",
-      "dest": "api/index.js"
+      "dest": "/api/index.js"
     }
   ]
 }

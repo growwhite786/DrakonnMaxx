@@ -55,6 +55,8 @@ app.get("/dist/js/adminlte.min.js", (_req, res) => {
 });
 app.get("/admin-portal", (_req, res) => res.redirect(302, "/admin"));
 app.get("/admin-portal/", (_req, res) => res.redirect(302, "/admin"));
+app.get("/admin-portal/login", (_req, res) => res.redirect(302, "/admin/login"));
+app.get("/admin-portal/login/", (_req, res) => res.redirect(302, "/admin/login"));
 
 // setup viewEngine
 configViewEngine(app);
@@ -266,8 +268,39 @@ app.get("/", (req, res) => {
   res.render("portal/index");
 });
 
+const hasRegisteredRoute = (expressApp, targetPath) => {
+  const stack = expressApp?._router?.stack || [];
+  for (const layer of stack) {
+    if (layer.route?.path === targetPath) return true;
+    if (layer.name === "router" && layer.handle?.stack) {
+      for (const sub of layer.handle.stack) {
+        if (sub.route?.path === targetPath) return true;
+      }
+    }
+  }
+  return false;
+};
+
 app.get("/__health", (_req, res) => {
-  res.status(200).json({ ok: true, isVercel: !!process.env.VERCEL, mockDb: _SKIP_DB === "true" });
+  res.status(200).json({
+    ok: true,
+    isVercel: !!process.env.VERCEL,
+    mockDb: _SKIP_DB === "true",
+    adminRoutesReady:
+      hasRegisteredRoute(app, "/admin/login") &&
+      hasRegisteredRoute(app, "/admin") &&
+      hasRegisteredRoute(app, "/api/admin/auth/login"),
+  });
+});
+
+app.use((err, req, res, _next) => {
+  console.error("[server] Unhandled route error:", err?.message || err);
+  if (res.headersSent) return;
+  const isApi = (req.path || "").startsWith("/api/");
+  if (isApi) {
+    return res.status(500).json({ status: false, message: "Internal server error." });
+  }
+  return res.status(500).send("Internal server error.");
 });
 
 if (!process.env.VERCEL) {

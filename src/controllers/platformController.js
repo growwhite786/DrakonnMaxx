@@ -95,8 +95,17 @@ export const adminLoginPage = async (req, res) => {
   res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, private");
   const session = getAdminSessionFromReq(req);
   if (isOnlyAuthorizedAdminSession(session)) return res.redirect("/admin");
-  const status = await getAdminCredentialStatus();
   const nextPath = sanitizeRedirectPath(req.query.next, "/admin");
+  let status = {
+    configured: true,
+    adminId: getConfiguredAdminId(),
+    source: "default",
+  };
+  try {
+    status = await getAdminCredentialStatus();
+  } catch (err) {
+    console.error("[admin] Credential status lookup failed on /admin/login:", err?.message || err);
+  }
   return res.render("manage/login.ejs", {
     needsSetup: !status.configured,
     adminId: status.adminId || getConfiguredAdminId(),
@@ -110,16 +119,25 @@ export const adminAuthStatus = async (req, res) => {
   res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, private");
   const session = getAdminSessionFromReq(req);
   const authorized = isOnlyAuthorizedAdminSession(session);
-  const status = await getAdminCredentialStatus();
-  return res.status(200).json({
-    status: true,
-    authenticated: authorized,
-    needsSetup: !status.configured,
-    source: status.source,
-    admin: authorized
-      ? { adminId: session.adminId, displayName: session.displayName, role: session.role }
-      : null,
-  });
+  try {
+    const status = await getAdminCredentialStatus();
+    return res.status(200).json({
+      status: true,
+      authenticated: authorized,
+      needsSetup: !status.configured,
+      source: status.source,
+      admin: authorized
+        ? { adminId: session.adminId, displayName: session.displayName, role: session.role }
+        : null,
+    });
+  } catch (err) {
+    console.error("[admin] Auth status lookup failed:", err?.message || err);
+    return res.status(503).json({
+      status: false,
+      authenticated: authorized,
+      message: "Database temporarily unavailable.",
+    });
+  }
 };
 
 export const adminSetupSubmit = async (req, res) => {
@@ -194,7 +212,13 @@ export const adminLoginSubmit = async (req, res) => {
     return res.status(400).json({ status: false, message: "Admin ID and password are required." });
   }
 
-  const result = await verifyAdminLogin({ adminId: submittedId, password });
+  let result;
+  try {
+    result = await verifyAdminLogin({ adminId: submittedId, password });
+  } catch (err) {
+    console.error("[admin] Login verification failed:", err?.message || err);
+    return res.status(503).json({ status: false, message: "Database connection unavailable. Please try again." });
+  }
   if (result.needsSetup) {
     return res.status(400).json({ status: false, needsSetup: true, message: "Please set your administrator password first." });
   }
