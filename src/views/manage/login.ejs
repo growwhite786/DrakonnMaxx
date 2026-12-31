@@ -527,7 +527,7 @@
       <form id="adminAuthForm" data-next="<%= nextPath || '/admin' %>" autocomplete="off">
         <div class="field">
           <label for="adminId">Admin ID</label>
-          <input id="adminId" name="adminId" type="text" inputmode="numeric" class="mono" placeholder="Enter your Admin ID" autocomplete="username" required>
+          <input id="adminId" name="adminId" type="text" inputmode="numeric" class="mono" placeholder="Enter your Admin ID" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" required>
         </div>
 
         <div class="field">
@@ -536,7 +536,7 @@
             <button type="button" class="forgot-link" id="openForgotBtn">Forgot password?</button>
           </div>
           <div class="input-wrap">
-            <input id="password" name="password" type="password" class="has-toggle" placeholder="Enter administrator password" autocomplete="current-password" required>
+            <input id="password" name="password" type="password" class="has-toggle" placeholder="Enter administrator password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" required>
             <button type="button" class="toggle-pw" data-target="password" aria-label="Show password">Show</button>
           </div>
         </div>
@@ -678,7 +678,10 @@
         e.preventDefault();
         errEl.hidden = true;
         okEl.hidden = true;
-        var adminId = document.getElementById('adminId').value.trim();
+        var adminId = document.getElementById('adminId').value
+          .replace(/[\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF]/g, '')
+          .replace(/[\uFF10-\uFF19]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); })
+          .trim();
         var password = document.getElementById('password').value;
         if (!adminId || !password) return showAuthMsg('error', 'Admin ID and password are required.');
 

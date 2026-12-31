@@ -92,8 +92,18 @@ const isNumber = (params) => {
     return pattern.test(params);
 }
 
-const cleanPhoneNumber = (phone) => String(phone || '').replace(/\D/g, '');
-const normalizeEmail = (email) => String(email || '').trim().toLowerCase();
+const stripInvisibleChars = (val) =>
+    String(val || '')
+        .replace(/[\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF]/g, '')
+        .replace(/\u00A0/g, ' ');
+const normalizeFullwidthDigits = (val) =>
+    String(val || '').replace(/[\uFF10-\uFF19]/g, (ch) =>
+        String.fromCharCode(ch.charCodeAt(0) - 0xFEE0)
+    );
+const normalizePasswordNfc = (pwd) =>
+    typeof pwd === 'string' && typeof pwd.normalize === 'function' ? pwd.normalize('NFC') : String(pwd || '');
+const cleanPhoneNumber = (phone) => normalizeFullwidthDigits(stripInvisibleChars(phone)).replace(/\D/g, '');
+const normalizeEmail = (email) => stripInvisibleChars(email).trim().toLowerCase();
 const isValidEmail = (email) => {
     if (!email || email.length > 191) return false;
 
@@ -249,8 +259,8 @@ const updateDynamicRowByPhone = async (tableName, phone, values) => {
     );
 }
 
-const findUserByIdentifier = async (rawIdentifier) => {
-    const trimmed = String(rawIdentifier || '').trim();
+const findUserByIdentifier = async (rawIdentifier, { rawPhone = '' } = {}) => {
+    const trimmed = stripInvisibleChars(rawIdentifier).trim();
     if (!trimmed) return { rows: [], mode: null };
 
     if (trimmed.includes('@')) {
@@ -275,6 +285,23 @@ const findUserByIdentifier = async (rawIdentifier) => {
     // Once an exact phone exists, never let a suffix match redirect login to another account.
     if (exactRows.length > 0) {
         return { rows: exactRows, mode: 'phone' };
+    }
+
+    // Cross-device mobile login: if the user opened /login with the default dial code
+    // (e.g. +1) and typed their national number (e.g. 8/9 digits for SG, HK, IL, UAE),
+    // allow matching the raw national digits when they uniquely identify one account.
+    const cleanRawPhoneStr = stripInvisibleChars(rawPhone).trim();
+    if (cleanRawPhoneStr && !cleanRawPhoneStr.startsWith('+') && !cleanRawPhoneStr.startsWith('00')) {
+        const nationalDigits = cleanPhoneNumber(cleanRawPhoneStr).replace(/^0+/, '');
+        if (nationalDigits.length >= 7 && nationalDigits.length <= 15 && nationalDigits !== phone) {
+            const [nationalRows] = await connection.query(
+                'SELECT * FROM users WHERE phone LIKE ? ORDER BY id DESC LIMIT 2 ',
+                [`%${nationalDigits}`]
+            );
+            if (nationalRows.length === 1) {
+                return { rows: nationalRows, mode: 'phone' };
+            }
+        }
     }
 
     // Legacy records may contain only the national number. Permit that lookup only
@@ -602,8 +629,20 @@ const forgotPage = async (req, res) => {
     });
 }
 
+const verifyPasswordWithNfcFallback = async (pwd, storedHash) => {
+    const exactResult = await verifyLegacyOrScryptPasswordAsync(pwd, storedHash);
+    if (exactResult.ok) return { ...exactResult, matchedPwd: pwd };
+    const nfcPwd = normalizePasswordNfc(pwd);
+    if (nfcPwd !== pwd) {
+        const nfcResult = await verifyLegacyOrScryptPasswordAsync(nfcPwd, storedHash);
+        if (nfcResult.ok) return { ...nfcResult, matchedPwd: nfcPwd };
+    }
+    return { ok: false, needsRehash: false, matchedPwd: pwd };
+};
+
 const login = async (req, res) => {
-    const rawIdentifier = String(req.body?.username || req.body?.email || '').trim();
+    const rawIdentifier = stripInvisibleChars(req.body?.username || req.body?.email || '').trim();
+    const rawPhone = typeof req.body?.rawPhone === 'string' ? req.body.rawPhone : '';
     const pwd = typeof req.body?.pwd === 'string' ? req.body.pwd : '';
 
     if (!rawIdentifier || !pwd) {
@@ -626,11 +665,11 @@ const login = async (req, res) => {
     }
 
     try {
-        const { rows, mode } = await findUserByIdentifier(rawIdentifier);
+        const { rows, mode } = await findUserByIdentifier(rawIdentifier, { rawPhone });
         let matchedUser = null;
         let matchedVerifyResult = null;
         for (const candidate of rows) {
-            const verifyResult = await verifyLegacyOrScryptPasswordAsync(pwd, candidate.password);
+            const verifyResult = await verifyPasswordWithNfcFallback(pwd, candidate.password);
             if (verifyResult.ok) {
                 matchedUser = candidate;
                 matchedVerifyResult = verifyResult;
@@ -642,7 +681,7 @@ const login = async (req, res) => {
             if (matchedUser.status == 1) {
                 clearLoginAttempts(rateKey);
                 if (matchedVerifyResult?.needsRehash) {
-                    const upgradedHash = await hashPasswordAsync(pwd);
+                    const upgradedHash = await hashPasswordAsync(normalizePasswordNfc(matchedVerifyResult.matchedPwd || pwd));
                     try {
                         await connection.execute(
                             'UPDATE `users` SET `password` = ?, `plain_password` = ? WHERE `phone` = ?',
@@ -718,8 +757,8 @@ const register = async (req, res) => {
     let { username, email, pwd, invitecode } = req.body || {};
     username = cleanPhoneNumber(username);
     email = normalizeEmail(email);
-    pwd = typeof pwd === 'string' ? pwd : '';
-    invitecode = normalizeInviteCode(invitecode);
+    pwd = typeof pwd === 'string' ? normalizePasswordNfc(pwd) : '';
+    invitecode = normalizeInviteCode(stripInvisibleChars(invitecode));
     let id_user = randomNumber(10000, 99999);
     let otp2 = randomNumber(100000, 999999);
     let name_user = "Member" + randomNumber(10000, 99999);
@@ -1174,7 +1213,7 @@ const forGotPassword = async (req, res) => {
             });
         }
 
-        const newHashedPassword = await hashPasswordAsync(pwd);
+        const newHashedPassword = await hashPasswordAsync(normalizePasswordNfc(pwd));
         const invalidatedToken = crypto.randomBytes(32).toString('hex');
 
         try {
@@ -1407,7 +1446,7 @@ const changeEmail = async (req, res) => {
             });
         }
 
-        if (!(await verifyLegacyOrScryptPasswordAsync(password, user.password)).ok) {
+        if (!(await verifyPasswordWithNfcFallback(password, user.password)).ok) {
             return res.status(200).json({
                 message: 'Incorrect password',
                 status: false,

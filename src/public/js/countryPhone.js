@@ -745,13 +745,26 @@
     restoreStoredDialCode();
   }
 
+  function stripInvisibleChars(val) {
+    return String(val || "")
+      .replace(/[\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF]/g, "")
+      .replace(/\u00A0/g, " ");
+  }
+
+  function normalizeFullwidthDigits(val) {
+    return String(val || "").replace(/[\uFF10-\uFF19]/g, function (ch) {
+      return String.fromCharCode(ch.charCodeAt(0) - 0xFEE0);
+    });
+  }
+
   window.saveSelectedDialCode = saveStoredDialCode;
+  window.stripInvisibleChars = stripInvisibleChars;
 
   window.buildInternationalPhone = function (phoneInput) {
     const select = document.querySelector(".phoneInput__container-input .country-code-select");
     const code = (select && select.value) || "+1";
-    const countryDigits = code.replace(/\D/g, "");
-    const raw = String(phoneInput || "").trim();
+    const countryDigits = normalizeFullwidthDigits(code).replace(/\D/g, "");
+    const raw = normalizeFullwidthDigits(stripInvisibleChars(phoneInput)).trim();
     const hasExplicitIntlPrefix = raw.startsWith("+") || raw.startsWith("00");
     let phoneDigits = raw.replace(/\D/g, "");
 

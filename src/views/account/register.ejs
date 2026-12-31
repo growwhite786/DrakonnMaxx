@@ -857,8 +857,8 @@
                                 </div>
 
                                 <input data-v-93f53084="" type="text" name="username" id="username"
-                                    oninput="value=value.replace(/[^\d+]/g,'').replace(/(?!^)\+/g,'')" placeholder="Enter phone number"
-                                    autocomplete="tel" required>
+                                    oninput="var n=value.replace(/[\uFF10-\uFF19]/g,function(c){return String.fromCharCode(c.charCodeAt(0)-0xFEE0)}).replace(/[\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF]/g,'').replace(/[^\d+]/g,'').replace(/(?!^)\+/g,'');if(value!==n)value=n" placeholder="Enter phone number"
+                                    autocomplete="tel" inputmode="tel" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" required>
 
                             </div>
                         </div>
@@ -873,7 +873,7 @@
                             <div data-v-57d49070="" class="passwordInput__container-input">
                                 <input data-v-57d49070="" name="email" id="email" type="email"
                                     placeholder="Please enter your email address" maxlength="191"
-                                    autocomplete="email" inputmode="email" required>
+                                    autocomplete="email" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" required>
                             </div>
                         </div>
                         <div data-v-57d49070="" data-v-23d378a6="" class="passwordInput__container">
@@ -887,6 +887,7 @@
                                 <input data-v-57d49070="" name="password" id="password"
                                     type="password"
                                     placeholder="Please enter password" maxlength="64" autocomplete="new-password"
+                                    autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="done"
                                     required><img data-v-57d49070="" id="eyeicon"
                                     src="./index_files/eyeInvisible-2fa5c152.png" class="eye" onclick="showPass()">
 
@@ -906,6 +907,7 @@
 
                                 <input data-v-23d378a6="" name="invite" id="invite" type="text"
                                     auto-complete="new-password" autocomplete="off"
+                                    autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="done"
                                     placeholder="Enter invitation code (optional)" maxlength="20">
 
                             </div>
@@ -1069,14 +1071,30 @@
             location.href = '/login';
         });
 
+        function stripInvisibleChars(val) {
+            return String(val || '')
+                .replace(/[\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF]/g, '')
+                .replace(/\u00A0/g, ' ');
+        }
+
+        function normalizeFullwidthDigits(val) {
+            return String(val || '').replace(/[\uFF10-\uFF19]/g, function (ch) {
+                return String.fromCharCode(ch.charCodeAt(0) - 0xFEE0);
+            });
+        }
+
+        let isSubmittingRegister = false;
+
         function submitRegister() {
-            const rawPhone = $('#username').val().trim();
+            if (isSubmittingRegister) return;
+            const rawPhone = normalizeFullwidthDigits(stripInvisibleChars($('#username').val() || '')).trim();
             let username = rawPhone ? window.buildInternationalPhone(rawPhone) : '';
-            let email = $('#email').val().trim().toLowerCase();
+            let email = stripInvisibleChars($('#email').val() || '').trim().toLowerCase();
             let password = $('#password').val();
-            let invite = $('#invite').val().trim();
+            let invite = stripInvisibleChars($('#invite').val() || '').trim();
             let status = validateForm(username, email, password, 'Please enter phone number, email, and password');
             if (status) {
+                isSubmittingRegister = true;
                 $('.van-overlay').fadeIn(10);
                 $.ajax({
                     type: "POST",
@@ -1100,11 +1118,13 @@
                                 location.href = '/login';
                             }, 450);
                         } else {
+                            isSubmittingRegister = false;
                             $('.van-overlay').fadeOut(300);
                             alertMess(response.message);
                         }
                     },
                     error: function (xhr) {
+                        isSubmittingRegister = false;
                         $('.van-overlay').fadeOut(300);
                         alertMess(xhr?.responseJSON?.message || 'Registration failed. Please try again.');
                     }
