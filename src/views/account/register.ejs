@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" data-dpr="1" style="font-size: 40px;">
 <head>
-    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="/plugins/jquery/jquery.min.js"></script>
     <link rel="shortcut icon" href="/images/drakon-max-logo.png" type="image/png">
     <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
     <meta name="google" content="notranslate">
@@ -888,8 +888,8 @@
                             <div data-v-57d49070="" class="passwordInput__container-input">
 
                                 <input data-v-57d49070="" name="password" id="password"
-                                    οnkeyup="value=value.replace(/[^\w\.\/]/ig,'')" type="password"
-                                    placeholder="Please enter password" maxlength="32" autocomplete="new-password"
+                                    type="password"
+                                    placeholder="Please enter password" maxlength="64" autocomplete="new-password"
                                     required><img data-v-57d49070="" id="eyeicon"
                                     src="./index_files/eyeInvisible-2fa5c152.png" class="eye" onclick="showPass()">
 
@@ -984,7 +984,6 @@
             }, 600);
         });
     </script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.6.0/jquery.min.js"></script>
     <script src="/js/countryPhone.js"></script>
     <script>
         let i = 1;
@@ -1085,7 +1084,7 @@
             const rawPhone = $('#username').val().trim();
             let username = rawPhone ? window.buildInternationalPhone(rawPhone) : '';
             let email = $('#email').val().trim().toLowerCase();
-            let password = $('#password').val().trim();
+            let password = $('#password').val();
             let invite = $('#invite').val().trim();
             let status = validateForm(username, email, password, 'Please enter phone number, email, and password');
             if (status) {
@@ -1102,6 +1101,10 @@
                     dataType: "json",
                     success: function (response) {
                         if (response.status === true) {
+                            const selectedCode = $('.phoneInput__container-input .country-code-select').val();
+                            if (typeof window.saveSelectedDialCode === 'function' && selectedCode) {
+                                window.saveSelectedDialCode(selectedCode);
+                            }
                             $('.van-overlay').fadeOut(300);
                             $('.Loading').fadeIn(10);
                             setTimeout(() => {
@@ -1116,9 +1119,9 @@
                             alertMess(response.message);
                         }
                     },
-                    error: function () {
+                    error: function (xhr) {
                         $('.van-overlay').fadeOut(300);
-                        alertMess('Registration failed. Please try again.');
+                        alertMess(xhr?.responseJSON?.message || 'Registration failed. Please try again.');
                     }
                 });
             }

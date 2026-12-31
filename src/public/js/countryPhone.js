@@ -706,21 +706,67 @@
     dropdown.style.display = "none";
   }
 
+  function getStoredDialCode() {
+    try {
+      const saved = window.sessionStorage && window.sessionStorage.getItem("drakon_selected_dial_code");
+      if (saved && /^\+\d{1,4}$/.test(saved)) return saved;
+    } catch (_err) {}
+    return "";
+  }
+
+  function saveStoredDialCode(code) {
+    try {
+      if (window.sessionStorage && code && /^\+\d{1,4}$/.test(code)) {
+        window.sessionStorage.setItem("drakon_selected_dial_code", code);
+      }
+    } catch (_err) {}
+  }
+
+  function restoreStoredDialCode() {
+    const saved = getStoredDialCode();
+    if (!saved) return;
+    const select = document.querySelector(".phoneInput__container-input .country-code-select");
+    if (!select) return;
+    const idx = Array.from(select.options).findIndex(function (opt) { return opt.value === saved; });
+    if (idx >= 0 && select.selectedIndex !== idx) {
+      select.selectedIndex = idx;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+  }
+
   function init() {
     ensureStyles();
     document.querySelectorAll(".phoneInput__container-input .dropdown").forEach(replaceDropdown);
+    document.querySelectorAll(".phoneInput__container-input .country-code-select").forEach(function (select) {
+      select.addEventListener("change", function () {
+        saveStoredDialCode(select.value);
+      });
+    });
+    restoreStoredDialCode();
   }
+
+  window.saveSelectedDialCode = saveStoredDialCode;
 
   window.buildInternationalPhone = function (phoneInput) {
     const select = document.querySelector(".phoneInput__container-input .country-code-select");
     const code = (select && select.value) || "+1";
     const countryDigits = code.replace(/\D/g, "");
-    const phoneDigits = String(phoneInput || "").replace(/\D/g, "");
+    const raw = String(phoneInput || "").trim();
+    const hasExplicitIntlPrefix = raw.startsWith("+") || raw.startsWith("00");
+    let phoneDigits = raw.replace(/\D/g, "");
 
     if (!phoneDigits) return "";
 
-    // Respect a full international number typed or pasted into the field, even if
-    // the country selector still shows its default country.
+    if (raw.startsWith("00") && phoneDigits.length > 2) {
+      phoneDigits = phoneDigits.slice(2);
+    }
+
+    // Respect explicit international format (+CC... or 00CC...) or a full international number
+    // (>10 digits) pasted into the field even if the country selector shows a different default.
+    if (hasExplicitIntlPrefix) {
+      return phoneDigits;
+    }
+
     if (phoneDigits.length > 10) {
       const explicitCountry = countries
         .map(function (entry) { return entry[0].replace(/\D/g, ""); })
@@ -731,7 +777,11 @@
       if (explicitCountry) return phoneDigits;
     }
 
-    if (phoneDigits.startsWith(countryDigits)) return phoneDigits;
+    // Only treat the input as already including the selected country code when its length
+    // exceeds a normal national number (prevents corrupting e.g. +91 + 9123456789).
+    if (countryDigits && phoneDigits.startsWith(countryDigits) && phoneDigits.length >= countryDigits.length + 8 && phoneDigits.length > 10) {
+      return phoneDigits;
+    }
 
     return countryDigits + phoneDigits.replace(/^0+/, "");
   };

@@ -52,11 +52,18 @@ const hashResetOtp = (salt, code) =>
 
 const generateResetOtp = () => crypto.randomInt(100000, 1000000).toString();
 
-const clearSessionCookies = (req, res) => {
+const getSessionCookieFlags = (req, { expired = false } = {}) => {
     const isHttps = isHttpsRequest(req);
-    const expiredFlags = isHttps
-        ? 'Expires=Thu, 01 Jan 1970 00:00:00 GMT; Max-Age=0; Path=/; SameSite=None; Secure; Partitioned'
-        : 'Expires=Thu, 01 Jan 1970 00:00:00 GMT; Max-Age=0; Path=/; SameSite=Lax';
+    const expiry = expired
+        ? 'Expires=Thu, 01 Jan 1970 00:00:00 GMT; Max-Age=0'
+        : `Expires=${new Date(Date.now() + 24 * 60 * 60 * 1000).toUTCString()}; Max-Age=86400`;
+    return isHttps
+        ? `${expiry}; Path=/; HttpOnly; SameSite=None; Secure; Partitioned`
+        : `${expiry}; Path=/; HttpOnly; SameSite=Lax`;
+};
+
+const clearSessionCookies = (req, res) => {
+    const expiredFlags = getSessionCookieFlags(req, { expired: true });
     res.setHeader('Set-Cookie', [
         `token=; ${expiredFlags}`,
         `auth=; ${expiredFlags}`,
@@ -606,7 +613,10 @@ const login = async (req, res) => {
         });
     }
 
-    const rateKey = `user:${getClientIp(req)}`;
+    const normalizedRateId = rawIdentifier.includes('@')
+        ? normalizeEmail(rawIdentifier)
+        : cleanPhoneNumber(rawIdentifier);
+    const rateKey = `user:${getClientIp(req)}:${normalizedRateId || 'unknown'}`;
     const rate = checkLoginRateLimit(rateKey);
     if (!rate.allowed) {
         return res.status(429).json({
@@ -645,11 +655,7 @@ const login = async (req, res) => {
                 }, process.env.JWT_ACCESS_TOKEN || fallbackJwtSecret, { expiresIn: "1d" });
                 const authToken = md5(accessToken);
                 await connection.execute('UPDATE `users` SET `token` = ? WHERE `phone` = ? ', [authToken, matchedUser.phone]);
-                const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toUTCString();
-                const isHttps = isHttpsRequest(req);
-                const cookieFlags = isHttps
-                    ? `Expires=${expiresAt}; Max-Age=86400; Path=/; SameSite=None; Secure; Partitioned`
-                    : `Expires=${expiresAt}; Max-Age=86400; Path=/; SameSite=Lax`;
+                const cookieFlags = getSessionCookieFlags(req);
                 res.setHeader('Set-Cookie', [
                     `token=${encodeURIComponent(accessToken)}; ${cookieFlags}`,
                     `auth=${authToken}; ${cookieFlags}`
@@ -701,9 +707,10 @@ const login = async (req, res) => {
 
 const register = async (req, res) => {
     let now = new Date().getTime();
-    let { username, email, pwd, invitecode } = req.body;
+    let { username, email, pwd, invitecode } = req.body || {};
     username = cleanPhoneNumber(username);
     email = normalizeEmail(email);
+    pwd = typeof pwd === 'string' ? pwd : '';
     invitecode = normalizeInviteCode(invitecode);
     let id_user = randomNumber(10000, 99999);
     let otp2 = randomNumber(100000, 999999);
@@ -753,7 +760,7 @@ const register = async (req, res) => {
             });
         }
 
-        if (check_u.length == 1 && check_u[0].veri == 1) {
+        if (check_u.some((entry) => Number(entry.veri) === 1)) {
             return res.status(200).json({
                 message: 'Registered phone number',
                 status: false
@@ -1492,14 +1499,7 @@ const logout = async (req, res) => {
         }
     }
 
-    const isHttps = isHttpsRequest(req);
-    const expired = isHttps
-        ? 'Expires=Thu, 01 Jan 1970 00:00:00 GMT; Max-Age=0; Path=/; SameSite=None; Secure; Partitioned'
-        : 'Expires=Thu, 01 Jan 1970 00:00:00 GMT; Max-Age=0; Path=/; SameSite=Lax';
-    res.setHeader('Set-Cookie', [
-        `token=; ${expired}`,
-        `auth=; ${expired}`,
-    ]);
+    clearSessionCookies(req, res);
 
     if (wantsJson) {
         return res.status(200).json({

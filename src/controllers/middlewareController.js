@@ -10,8 +10,8 @@ const setNoStoreHeaders = (res) => {
 const clearUserSessionCookies = (req, res) => {
     const isHttps = isHttpsRequest(req);
     const expired = isHttps
-        ? 'Expires=Thu, 01 Jan 1970 00:00:00 GMT; Max-Age=0; Path=/; SameSite=None; Secure; Partitioned'
-        : 'Expires=Thu, 01 Jan 1970 00:00:00 GMT; Max-Age=0; Path=/; SameSite=Lax';
+        ? 'Expires=Thu, 01 Jan 1970 00:00:00 GMT; Max-Age=0; Path=/; HttpOnly; SameSite=None; Secure; Partitioned'
+        : 'Expires=Thu, 01 Jan 1970 00:00:00 GMT; Max-Age=0; Path=/; HttpOnly; SameSite=Lax';
     res.setHeader('Set-Cookie', [
         `token=; ${expired}`,
         `auth=; ${expired}`,

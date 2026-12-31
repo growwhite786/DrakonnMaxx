@@ -55,7 +55,17 @@ const normalizePhone = (value) => String(value || "").replace(/\D/g, "");
 const phoneMatches = (storedPhone, inputPhone) => {
   const stored = normalizePhone(storedPhone);
   const input = normalizePhone(inputPhone);
-  return stored === input || input.endsWith(stored) || stored.endsWith(input);
+  if (!stored || !input) return false;
+  if (stored === input) return true;
+  // Only allow national-to-international suffix matching when one value is a bare
+  // national number (<=10 digits) and the other is a longer international number.
+  // Never let two different international numbers collide (e.g. +91... vs +1...).
+  const shorterLen = Math.min(stored.length, input.length);
+  const longerLen = Math.max(stored.length, input.length);
+  if (shorterLen >= 10 && shorterLen <= 10 && longerLen > 10) {
+    return input.endsWith(stored) || stored.endsWith(input);
+  }
+  return false;
 };
 
 const pickFields = (row, sql) => {
@@ -618,15 +628,30 @@ const createMockConnection = () => {
       rows = users.filter((user) => user.token === token && user.password === password);
     } else if (/where\s+`?phone`?\s*=\s*\?/i.test(sql)) {
       const [phone] = params;
-      rows = users.filter((user) => phoneMatches(user.phone, phone));
+      const needle = normalizePhone(phone);
+      const exact = users.filter((user) => normalizePhone(user.phone) === needle);
+      rows = exact.length > 0 ? exact : users.filter((user) => phoneMatches(user.phone, phone));
     } else if (/where\s+`?email`?\s*=\s*\?/i.test(sql)) {
       const [email] = params;
       const needle = String(email || "").trim().toLowerCase();
       rows = users.filter((user) => String(user.email || "").trim().toLowerCase() === needle);
-    } else if (/where\s+phone\s+like\s*\?/i.test(sql)) {
+      if (/and\s+`?veri`?\s*=\s*1/i.test(sql)) {
+        rows = rows.filter((user) => Number(user.veri) === 1);
+      }
+    } else if (/where\s+`?phone`?\s+like\s*\?/i.test(sql)) {
       const [phonePattern] = params;
-      const prefix = String(phonePattern || "").replace(/%$/, "");
-      rows = users.filter((user) => String(user.phone || "").startsWith(prefix));
+      const rawPattern = String(phonePattern || "");
+      const hasLeading = rawPattern.startsWith("%");
+      const hasTrailing = rawPattern.endsWith("%");
+      const core = rawPattern.replace(/^%+|%+$/g, "");
+      rows = users.filter((user) => {
+        const value = String(user.phone || "");
+        if (!core) return hasLeading || hasTrailing;
+        if (hasLeading && hasTrailing) return value.includes(core);
+        if (hasLeading) return value.endsWith(core);
+        if (hasTrailing) return value.startsWith(core);
+        return value === core;
+      });
     } else if (/where\s+`?token`?\s*=\s*\?/i.test(sql)) {
       const [token] = params;
       rows = users.filter((user) => user.token === token);
@@ -659,6 +684,15 @@ const createMockConnection = () => {
     } else if (/where\s+ip_address\s*=\s*\?/i.test(sql)) {
       const [ip] = params;
       rows = users.filter((user) => user.ip_address === ip);
+    }
+    if (/order\s+by\s+`?id`?\s+desc/i.test(sql)) {
+      rows = [...rows].sort((a, b) => Number(b.id) - Number(a.id));
+    } else if (/order\s+by\s+`?id`?\s+asc/i.test(sql)) {
+      rows = [...rows].sort((a, b) => Number(a.id) - Number(b.id));
+    }
+    const limMatch = sql.match(/\blimit\s+(\d+)\b/i);
+    if (limMatch) {
+      rows = rows.slice(0, Number(limMatch[1]));
     }
     return rows.map((row) => pickFields(row, sql));
   };
@@ -723,7 +757,10 @@ const createMockConnection = () => {
 
       if (fields.every(Boolean)) {
         const phone = params[fields.length];
-        const user = users.find((entry) => phoneMatches(entry.phone, phone));
+        const needle = normalizePhone(phone);
+        const user =
+          users.find((entry) => normalizePhone(entry.phone) === needle) ||
+          users.find((entry) => phoneMatches(entry.phone, phone));
         if (user) {
           fields.forEach((field, index) => {
             user[field] = params[index];
@@ -735,7 +772,10 @@ const createMockConnection = () => {
 
     if (/set\s+`?token`?\s*=\s*\?\s+where\s+`?phone`?\s*=\s*\?/i.test(sql)) {
       const [token, phone] = params;
-      const user = users.find((entry) => phoneMatches(entry.phone, phone));
+      const needle = normalizePhone(phone);
+      const user =
+        users.find((entry) => normalizePhone(entry.phone) === needle) ||
+        users.find((entry) => phoneMatches(entry.phone, phone));
       if (user) user.token = token;
       return [{ affectedRows: user ? 1 : 0 }, []];
     }
@@ -983,6 +1023,7 @@ const createMockConnection = () => {
   const insertUsers = (sql, params = []) => {
     let values = {};
     const fieldMatch = sql.match(/\(([^)]+)\)\s*values/i);
+    const setMatch = sql.match(/insert\s+into\s+`?users`?\s+set\s+([\s\S]+)$/i);
     if (fieldMatch) {
       fieldMatch[1]
         .split(",")
@@ -990,6 +1031,11 @@ const createMockConnection = () => {
         .forEach((field, index) => {
           values[field] = params[index];
         });
+    } else if (setMatch) {
+      const { updates } = parseSetAssignments(setMatch[1], params, 0);
+      for (const [k, v] of updates) {
+        values[k] = v;
+      }
     } else {
       const [
         id_user,
