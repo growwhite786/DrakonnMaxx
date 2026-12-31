@@ -20,6 +20,7 @@ const viewsPath = path.join(__dirname, "views");
 
 const app = express();
 app.disable("x-powered-by");
+app.set("trust proxy", 1);
 if (process.env.NODE_ENV === "production") {
   app.set("view cache", true);
 }
@@ -41,6 +42,19 @@ app.use(cookieParser());
 // app.use(express.static('public'));
 app.use(express.urlencoded({ extended: true }));
 app.use(express.json());
+
+// Prevent 404s on legacy admin sub-pages referencing removed AdminLTE /dist bundle
+app.get("/dist/css/adminlte.min.css", (_req, res) => {
+  res.type("text/css").set("Cache-Control", "public, max-age=86400").send("/* Drakon Maxx Admin Portal uses self-contained 3D Glassmorphism layout */");
+});
+app.get("/dist/js/adminlte.js", (_req, res) => {
+  res.type("application/javascript").set("Cache-Control", "public, max-age=86400").send("/* Drakon Maxx Admin Portal drawer handled by nav.ejs */");
+});
+app.get("/dist/js/adminlte.min.js", (_req, res) => {
+  res.type("application/javascript").set("Cache-Control", "public, max-age=86400").send("/* Drakon Maxx Admin Portal drawer handled by nav.ejs */");
+});
+app.get("/admin-portal", (_req, res) => res.redirect(302, "/admin"));
+app.get("/admin-portal/", (_req, res) => res.redirect(302, "/admin"));
 
 // setup viewEngine
 configViewEngine(app);

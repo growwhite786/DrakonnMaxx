@@ -11,7 +11,6 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
     <link rel="stylesheet" href="/dist/css/adminlte.min.css">
     <link rel="stylesheet" href="/css/admin.css">
-    <link href="//cdn.jsdelivr.net/npm/@sweetalert2/theme-dark@4/dark.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.0.2/dist/css/bootstrap.min.css" rel="stylesheet"
         integrity="sha384-EVSTQN3/azprG1Anm3QDgpJLIm9Nao0Yz1ztcQTwFspd3yD65VohhpuuCOmLASjC" crossorigin="anonymous">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/axios/1.6.7/axios.min.js"
@@ -204,38 +203,6 @@
         });
     </script>
     <script>
-        function sendRequest(params1, params2, typer) {
-            $.ajax({
-                type: "POST",
-                url: "/manage/admin/settings",
-                data: {
-                    params1: params1,
-                    params2: params2,
-                    typer: typer,
-                },
-                dataType: "json",
-                success: function (response) {
-                    if (response.message == 1) {
-                        Swal.fire(
-                            'Good job!',
-                            'You clicked the button!',
-                            'success'
-                        )
-                    } else if (response.message == 2) {
-                        Swal.fire({
-                            icon: 'error',
-                            title: 'Phone number does not exist',
-                        })
-                    } else {
-                        Swal.fire({
-                            icon: 'error',
-                            title: 'An unknown error !',
-                        })
-                    }
-                }
-            });
-        }
-
         function sendRequestBank(name_bank = '', name = '', info = '', qr = '', typer = '') {
             $.ajax({
                 type: "POST",
@@ -249,11 +216,14 @@
                 },
                 dataType: "json",
                 success: function (response) {
-                    Swal.fire(
-                        'Good job!',
-                        'Updated Successfully!',
-                        'success'
-                    )
+                    if (response && response.status) {
+                        Swal.fire({ icon: 'success', title: 'Saved', text: 'Bank deposit details updated successfully.', timer: 1600, showConfirmButton: false });
+                    } else {
+                        Swal.fire({ icon: 'error', title: 'Update Failed', text: response?.message || 'Unable to save bank details.' });
+                    }
+                },
+                error: function (xhr) {
+                    Swal.fire({ icon: 'error', title: 'Update Failed', text: xhr?.responseJSON?.message || 'Unable to save bank details.' });
                 }
             });
         }
@@ -310,21 +280,23 @@
                     upi_id,
                     usdt_wallet_address,
                     typer: 'momo'
-                })
+                }, { headers: { 'X-Requested-With': 'XMLHttpRequest' }, withCredentials: true });
 
                 if (response?.data?.status === true) {
-                    alertMessage(response?.data?.message)
+                    Swal.fire({ icon: 'success', title: 'Saved', text: 'UPI & USDT details updated successfully.', timer: 1600, showConfirmButton: false });
+                } else {
+                    Swal.fire({ icon: 'error', title: 'Update Failed', text: response?.data?.message || 'Unable to update UPI/USDT details.' });
                 }
             } catch (error) {
-                console.log(error)
+                Swal.fire({ icon: 'error', title: 'Update Failed', text: error?.response?.data?.message || 'Network error saving payment details.' });
             }
         });
         $('.edit-banking').click(function (e) {
             e.preventDefault();
-            const name_bank = $('#edit-banking-name_bank').val();
-            const name = $('#edit-banking-name').val();
-            const info = $('#edit-banking-info').val();
-            sendRequestBank(name_bank, name, info, "bank");
+            const name_bank = $('#edit-banking-name_bank').val().trim();
+            const name = $('#edit-banking-name').val().trim();
+            const info = $('#edit-banking-info').val().trim();
+            sendRequestBank(name_bank, name, info, '', "bank");
         });
         $('.telegram').click(function (e) {
             e.preventDefault();
@@ -412,9 +384,9 @@
                 const data = await res.json();
                 msgEl.style.display = 'block';
                 const ok = res.ok && data.status === true;
-                msgEl.style.border = ok ? '1px solid rgba(52,211,153,0.4)' : '1px solid rgba(248,113,113,0.4)';
-                msgEl.style.background = ok ? 'rgba(52,211,153,0.1)' : 'rgba(248,113,113,0.1)';
-                msgEl.style.color = ok ? '#34d399' : '#f87171';
+                msgEl.style.border = ok ? '1px solid var(--adm-success-border)' : '1px solid var(--adm-danger-border)';
+                msgEl.style.background = ok ? 'var(--adm-success-soft)' : 'var(--adm-danger-soft)';
+                msgEl.style.color = ok ? 'var(--adm-success)' : 'var(--adm-danger)';
                 msgEl.textContent = data.message || (ok ? 'Security settings updated.' : 'Unable to update password.');
                 if (ok) {
                     document.getElementById('secCurrentPassword').value = '';
@@ -422,9 +394,9 @@
                 }
             } catch {
                 msgEl.style.display = 'block';
-                msgEl.style.border = '1px solid rgba(248,113,113,0.4)';
-                msgEl.style.background = 'rgba(248,113,113,0.1)';
-                msgEl.style.color = '#f87171';
+                msgEl.style.border = '1px solid var(--adm-danger-border)';
+                msgEl.style.background = 'var(--adm-danger-soft)';
+                msgEl.style.color = 'var(--adm-danger)';
                 msgEl.textContent = 'Network error updating security settings.';
             }
         });

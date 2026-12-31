@@ -216,6 +216,37 @@ export const destroyAdminSession = (req) => {
   }
 };
 
+export const revokeAllAdminSessions = () => {
+  for (const sid of activeSessions.keys()) {
+    revokedSessionIds.add(sid);
+  }
+  activeSessions.clear();
+  if (revokedSessionIds.size > 500) {
+    const excess = revokedSessionIds.size - 500;
+    let i = 0;
+    for (const key of revokedSessionIds.values()) {
+      revokedSessionIds.delete(key);
+      if (++i >= excess) break;
+    }
+  }
+};
+
+export const generateResetOtp = () => String(crypto.randomInt(100000, 1000000));
+
+export const hashResetOtp = (otp) =>
+  crypto.createHmac("sha256", SESSION_SECRET).update(String(otp || "").trim()).digest("hex");
+
+export const maskEmail = (email) => {
+  const clean = String(email || "").trim();
+  const [local, domain] = clean.split("@");
+  if (!local || !domain) return "configured admin email";
+  const maskedLocal =
+    local.length <= 2
+      ? `${local[0] || "*"}*`
+      : `${local[0]}${"*".repeat(Math.min(5, local.length - 2))}${local[local.length - 1]}`;
+  return `${maskedLocal}@${domain}`;
+};
+
 export const setAdminSessionCookie = (res, token, req = null) => {
   const isHttps = isHttpsRequest(req);
   const parts = [
@@ -248,14 +279,28 @@ export const verifySameOriginRequest = (req) => {
   if (customHeader) return true;
 
   const origin = req.headers.origin;
-  const host = String(req.headers["x-forwarded-host"] || req.headers.host || "").split(",")[0].trim();
-  if (!origin) return true; // Same-origin non-browser / fetch without Origin header
-  try {
-    const originHost = new URL(origin).host;
-    return Boolean(host) && originHost === host;
-  } catch {
-    return false;
+  const referer = req.headers.referer;
+  const forwardedHosts = String(req.headers["x-forwarded-host"] || "")
+    .split(",")
+    .map((h) => h.trim())
+    .filter(Boolean);
+  const directHost = String(req.headers.host || "").trim();
+  const allowedHosts = new Set([...forwardedHosts, ...(directHost ? [directHost] : [])]);
+
+  if (!origin && !referer) return true;
+  if (origin) {
+    try {
+      const originHost = new URL(origin).host;
+      if (allowedHosts.has(originHost)) return true;
+    } catch {}
   }
+  if (referer) {
+    try {
+      const refererHost = new URL(referer).host;
+      if (allowedHosts.has(refererHost)) return true;
+    } catch {}
+  }
+  return false;
 };
 
 export const hasRole = (session, allowedRoles = ["super_admin"]) => {

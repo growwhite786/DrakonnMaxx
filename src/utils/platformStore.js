@@ -1,5 +1,21 @@
 import connection from "../config/connectDB.js";
-import { hashPassword, verifyPassword, safeEqualString, getConfiguredAdminId } from "./adminAuth.js";
+import {
+  hashPassword,
+  verifyPassword,
+  safeEqualString,
+  getConfiguredAdminId,
+  revokeAllAdminSessions,
+  generateResetOtp,
+  hashResetOtp,
+  maskEmail,
+} from "./adminAuth.js";
+
+const DEFAULT_ADMIN_PASSWORD_HASH =
+  "scrypt:d20143a6f537baa5c8b5f06354325689:e384f226252717d82288b10719773e7b6d1909f80894fc36ae586ab49c808d3b2dba33a6931ea27683f4b6b85164baf58861de52cef23306b3f89fea9706fa44";
+
+const RESET_OTP_TTL_MS = 10 * 60 * 1000;
+const RESET_OTP_MAX_ATTEMPTS = 5;
+const pendingResetOtps = new Map(); // adminId -> { otpHash, expiresAt, attempts, requestedAt, maskedEmail }
 
 const isMockDb = () => (process.env.SKIP_DB || "").toString().trim().toLowerCase() === "true";
 
@@ -69,7 +85,15 @@ const DEFAULT_TEMPLATES = [
 
 // In-memory backing store (also mirrors schema for SKIP_DB=true preview mode)
 const mem = {
-  adminCreds: null, // { id, email, displayName, role, passwordHash, updatedAt }
+  adminCreds: {
+    id: 1,
+    adminId: getConfiguredAdminId(),
+    email: getConfiguredAdminId(),
+    displayName: "Drakon Super Admin",
+    role: "super_admin",
+    passwordHash: DEFAULT_ADMIN_PASSWORD_HASH,
+    updatedAt: Date.now(),
+  }, // { id, adminId, email, displayName, role, passwordHash, updatedAt }
   notifications: [
     {
       id: 1,
@@ -301,10 +325,10 @@ export const getAdminCredentialStatus = async () => {
   }
 
   if (isMockDb()) {
-    const claimed = Boolean(mem.adminCreds?.passwordHash);
+    const hasCustom = Boolean(mem.adminCreds?.passwordHash);
     return {
-      configured: claimed,
-      source: claimed ? "claimed" : "none",
+      configured: true,
+      source: hasCustom ? "claimed" : "default",
       adminId,
       email: adminId,
       displayName: mem.adminCreds?.displayName || "Drakon Super Admin",
@@ -327,8 +351,8 @@ export const getAdminCredentialStatus = async () => {
     };
   }
   return {
-    configured: false,
-    source: "none",
+    configured: true,
+    source: "default",
     adminId,
     email: adminId,
     displayName: "Drakon Super Admin",
@@ -387,7 +411,7 @@ export const verifyAdminLogin = async ({ adminId, email, password }) => {
     return { ok: false };
   }
 
-  // Configured ADMIN_PASSWORD (or legacy ADMIN_PASSCODE) always overrides any claimed fallback hash
+  // Configured ADMIN_PASSWORD (or legacy ADMIN_PASSCODE) always overrides any stored hash
   const envPassword = getConfiguredAdminPassword();
   if (envPassword) {
     if (!safeEqualString(submittedPassword, envPassword)) return { ok: false };
@@ -401,13 +425,13 @@ export const verifyAdminLogin = async ({ adminId, email, password }) => {
   }
 
   if (isMockDb()) {
-    if (!mem.adminCreds?.passwordHash) return { ok: false, needsSetup: true };
-    if (!verifyPassword(submittedPassword, mem.adminCreds.passwordHash)) return { ok: false };
+    const activeHash = mem.adminCreds?.passwordHash || DEFAULT_ADMIN_PASSWORD_HASH;
+    if (!verifyPassword(submittedPassword, activeHash)) return { ok: false };
     return {
       ok: true,
       adminId: expectedAdminId,
       email: expectedAdminId,
-      displayName: mem.adminCreds.displayName || "Drakon Super Admin",
+      displayName: mem.adminCreds?.displayName || "Drakon Super Admin",
       role: "super_admin",
     };
   }
@@ -416,15 +440,49 @@ export const verifyAdminLogin = async ({ adminId, email, password }) => {
   const [rows] = await connection.execute(
     `SELECT email, display_name, role, password_hash FROM dm_admin_credentials WHERE id = 1 LIMIT 1`,
   );
-  if (!rows || !rows[0]?.password_hash) return { ok: false, needsSetup: true };
-  if (!verifyPassword(submittedPassword, rows[0].password_hash)) return { ok: false };
+  const storedHash = rows?.[0]?.password_hash || DEFAULT_ADMIN_PASSWORD_HASH;
+  if (!verifyPassword(submittedPassword, storedHash)) return { ok: false };
   return {
     ok: true,
     adminId: expectedAdminId,
     email: expectedAdminId,
-    displayName: rows[0].display_name || "Drakon Super Admin",
+    displayName: rows?.[0]?.display_name || "Drakon Super Admin",
     role: "super_admin",
   };
+};
+
+const persistNewAdminPasswordHash = async ({ newPassword, displayName }) => {
+  const expectedAdminId = getConfiguredAdminId();
+  const newHash = hashPassword(newPassword);
+  const cleanName = String(displayName || mem.adminCreds?.displayName || "Drakon Super Admin")
+    .trim()
+    .slice(0, 120) || "Drakon Super Admin";
+  const now = Date.now();
+
+  if (isMockDb()) {
+    mem.adminCreds = {
+      id: 1,
+      adminId: expectedAdminId,
+      email: expectedAdminId,
+      displayName: cleanName,
+      role: "super_admin",
+      passwordHash: newHash,
+      updatedAt: now,
+    };
+    return { displayName: cleanName };
+  }
+
+  await ensurePlatformSchema();
+  await connection.execute(
+    `INSERT INTO dm_admin_credentials (id, email, display_name, role, password_hash, updated_at)
+     VALUES (1, ?, ?, 'super_admin', ?, ?)
+     ON DUPLICATE KEY UPDATE
+       display_name = VALUES(display_name),
+       password_hash = VALUES(password_hash),
+       updated_at = VALUES(updated_at)`,
+    [expectedAdminId, cleanName, newHash, now],
+  );
+  return { displayName: cleanName };
 };
 
 export const updateAdminPassword = async ({ currentPassword, newPassword, displayName }) => {
@@ -436,21 +494,191 @@ export const updateAdminPassword = async ({ currentPassword, newPassword, displa
   if (!verified.ok) {
     return { ok: false, message: "Current password is incorrect." };
   }
-  const newHash = hashPassword(newPassword);
-  const cleanName = String(displayName || status.displayName || "Drakon Super Admin").trim().slice(0, 120);
-  const now = Date.now();
+  const saved = await persistNewAdminPasswordHash({
+    newPassword,
+    displayName: displayName || status.displayName,
+  });
+  return { ok: true, displayName: saved.displayName };
+};
 
-  if (isMockDb()) {
-    mem.adminCreds = { ...mem.adminCreds, displayName: cleanName, passwordHash: newHash, updatedAt: now };
-    return { ok: true, displayName: cleanName };
+const getRecoveryRecipientEmail = () =>
+  String(
+    process.env.ADMIN_EMAIL ||
+      process.env.REPORT_RECIPIENT_EMAIL ||
+      "bhoomiibhardwajj@gmail.com",
+  ).trim();
+
+const getConfiguredRecoveryCode = () => String(process.env.ADMIN_RECOVERY_CODE || "").trim();
+
+export const getAdminRecoveryInfo = () => {
+  const recipient = getRecoveryRecipientEmail();
+  const hasResend = Boolean(String(process.env.RESEND_API_KEY || "").trim());
+  const hasRecoveryCode = Boolean(getConfiguredRecoveryCode());
+  const managedByEnv = Boolean(getConfiguredAdminPassword());
+  return {
+    adminId: getConfiguredAdminId(),
+    maskedEmail: maskEmail(recipient),
+    passwordManagedByEnv: managedByEnv,
+    methods: {
+      emailOtp: hasResend && !managedByEnv,
+      recoveryCode: hasRecoveryCode && !managedByEnv,
+      googleAdmin: !managedByEnv,
+    },
+  };
+};
+
+export const requestAdminPasswordReset = async ({ adminId }) => {
+  const expectedAdminId = getConfiguredAdminId();
+  const submittedId = String(adminId || "").trim();
+  if (!submittedId || !safeEqualString(submittedId, expectedAdminId)) {
+    return { ok: false, status: 400, message: "Enter the authorized Admin ID to request a reset code." };
+  }
+  if (getConfiguredAdminPassword()) {
+    return {
+      ok: false,
+      status: 400,
+      message: "Password is managed via the ADMIN_PASSWORD environment variable and cannot be reset here.",
+    };
+  }
+  const resendKey = String(process.env.RESEND_API_KEY || "").trim();
+  if (!resendKey) {
+    return {
+      ok: false,
+      status: 400,
+      message: "Email OTP service is not configured yet. Please use Authorized Google Verification or your Recovery Code.",
+    };
+  }
+  const existing = pendingResetOtps.get(expectedAdminId);
+  const now = Date.now();
+  if (existing && now - existing.requestedAt < 30 * 1000) {
+    return {
+      ok: false,
+      status: 429,
+      message: "Please wait 30 seconds before requesting another verification code.",
+    };
   }
 
-  await ensurePlatformSchema();
-  await connection.execute(
-    `UPDATE dm_admin_credentials SET display_name = ?, password_hash = ?, updated_at = ? WHERE id = 1`,
-    [cleanName, newHash, now],
-  );
-  return { ok: true, displayName: cleanName };
+  const recipient = getRecoveryRecipientEmail();
+  const fromEmail = String(process.env.RESEND_FROM_EMAIL || "Drakon Maxx <onboarding@resend.dev>").trim();
+  const otp = generateResetOtp();
+  const otpHash = hashResetOtp(otp);
+
+  const response = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${resendKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      from: fromEmail,
+      to: [recipient],
+      subject: "Drakon Maxx Admin Portal — Password Reset Code",
+      html: `<div style="font-family:Arial,sans-serif;max-width:480px;margin:0 auto;padding:24px;border:1px solid #e5d2a0;border-radius:16px;">
+        <h2 style="margin:0 0 8px;color:#14161f;">Drakon Maxx Admin Recovery</h2>
+        <p style="color:#4b5563;font-size:14px;">Use this one-time verification code to reset the password for Admin ID <strong>${expectedAdminId}</strong>. It expires in 10 minutes.</p>
+        <div style="margin:20px 0;padding:16px;text-align:center;font-size:32px;letter-spacing:8px;font-weight:700;background:#fffaf0;border:1px solid #d4a441;border-radius:12px;color:#7a5410;">${otp}</div>
+        <p style="color:#6b7280;font-size:12px;">If you did not request this reset, you can safely ignore this email.</p>
+      </div>`,
+    }),
+  });
+
+  if (!response.ok) {
+    return {
+      ok: false,
+      status: 502,
+      message: "Could not deliver verification email right now. Please try another recovery method.",
+    };
+  }
+
+  const masked = maskEmail(recipient);
+  pendingResetOtps.set(expectedAdminId, {
+    otpHash,
+    expiresAt: now + RESET_OTP_TTL_MS,
+    attempts: 0,
+    requestedAt: now,
+    maskedEmail: masked,
+  });
+
+  return {
+    ok: true,
+    maskedEmail: masked,
+    expiresInSec: Math.floor(RESET_OTP_TTL_MS / 1000),
+  };
+};
+
+export const resetAdminPasswordWithOtp = async ({ adminId, otp, newPassword }) => {
+  const expectedAdminId = getConfiguredAdminId();
+  if (!safeEqualString(String(adminId || "").trim(), expectedAdminId)) {
+    return { ok: false, message: "Invalid Admin ID." };
+  }
+  if (getConfiguredAdminPassword()) {
+    return { ok: false, message: "Password is managed via ADMIN_PASSWORD environment secret." };
+  }
+  if (String(newPassword || "").length < 8) {
+    return { ok: false, message: "New password must be at least 8 characters." };
+  }
+  const entry = pendingResetOtps.get(expectedAdminId);
+  if (!entry || Date.now() > entry.expiresAt) {
+    pendingResetOtps.delete(expectedAdminId);
+    return { ok: false, message: "Verification code expired or not requested. Request a new code." };
+  }
+  if (entry.attempts >= RESET_OTP_MAX_ATTEMPTS) {
+    pendingResetOtps.delete(expectedAdminId);
+    return { ok: false, message: "Too many incorrect attempts. Please request a new code." };
+  }
+  entry.attempts += 1;
+  const submittedHash = hashResetOtp(String(otp || "").trim());
+  if (!safeEqualString(submittedHash, entry.otpHash)) {
+    return { ok: false, message: "Invalid verification code." };
+  }
+  pendingResetOtps.delete(expectedAdminId);
+  await persistNewAdminPasswordHash({ newPassword });
+  revokeAllAdminSessions();
+  return { ok: true };
+};
+
+export const resetAdminPasswordWithRecoveryCode = async ({ adminId, recoveryCode, newPassword }) => {
+  const expectedAdminId = getConfiguredAdminId();
+  if (!safeEqualString(String(adminId || "").trim(), expectedAdminId)) {
+    return { ok: false, message: "Invalid Admin ID." };
+  }
+  if (getConfiguredAdminPassword()) {
+    return { ok: false, message: "Password is managed via ADMIN_PASSWORD environment secret." };
+  }
+  const configuredCode = getConfiguredRecoveryCode();
+  if (!configuredCode) {
+    return { ok: false, message: "Recovery code reset is not configured on this server." };
+  }
+  if (!safeEqualString(String(recoveryCode || "").trim(), configuredCode)) {
+    return { ok: false, message: "Invalid recovery code." };
+  }
+  if (String(newPassword || "").length < 8) {
+    return { ok: false, message: "New password must be at least 8 characters." };
+  }
+  pendingResetOtps.delete(expectedAdminId);
+  await persistNewAdminPasswordHash({ newPassword });
+  revokeAllAdminSessions();
+  return { ok: true };
+};
+
+export const resetAdminPasswordWithGoogle = async ({ adminId, verifiedEmail, newPassword }) => {
+  const expectedAdminId = getConfiguredAdminId();
+  if (!safeEqualString(String(adminId || "").trim(), expectedAdminId)) {
+    return { ok: false, message: "Invalid Admin ID." };
+  }
+  if (getConfiguredAdminPassword()) {
+    return { ok: false, message: "Password is managed via ADMIN_PASSWORD environment secret." };
+  }
+  if (!verifiedEmail) {
+    return { ok: false, message: "Verified Google Admin account is required." };
+  }
+  if (String(newPassword || "").length < 8) {
+    return { ok: false, message: "New password must be at least 8 characters." };
+  }
+  pendingResetOtps.delete(expectedAdminId);
+  await persistNewAdminPasswordHash({ newPassword });
+  revokeAllAdminSessions();
+  return { ok: true };
 };
 
 // ---------------- Audit Logs ----------------

@@ -8,13 +8,20 @@
     }
   })();
 </script>
+<div class="adm-aurora-bg" aria-hidden="true">
+  <span class="adm-orb adm-orb-gold"></span>
+  <span class="adm-orb adm-orb-blue"></span>
+  <span class="adm-orb adm-orb-violet"></span>
+  <span class="adm-orb adm-orb-emerald"></span>
+</div>
+<div class="adm-sidebar-backdrop" id="admSidebarBackdrop" aria-hidden="true"></div>
 <div id="preloader">
     <div class="loadingPlaceholder"></div>
 </div>
-<nav class="main-header navbar navbar-expand">
+<nav class="main-header navbar navbar-expand" aria-label="Admin portal top navigation">
     <ul class="navbar-nav align-items-center" style="min-width: 0; flex: 1;">
         <li class="nav-item">
-            <a class="nav-link" data-widget="pushmenu" href="#" role="button" aria-label="Toggle navigation"><i class="fas fa-bars"></i></a>
+            <a class="nav-link" data-widget="pushmenu" id="admMenuToggle" href="#" role="button" aria-label="Toggle navigation"><i class="fas fa-bars"></i></a>
         </li>
         <li class="nav-item" style="min-width: 0;">
             <div class="adm-topbar-breadcrumb">
@@ -26,8 +33,14 @@
     </ul>
     <ul class="navbar-nav ml-auto align-items-center" style="gap: 8px;">
         <li class="nav-item">
+            <span class="adm-live-chip" id="admLiveStatus" title="Real-time connection status">
+                <span class="adm-live-dot" aria-hidden="true"></span>
+                <span class="d-none d-sm-inline" id="admLiveText">Connecting</span>
+            </span>
+        </li>
+        <li class="nav-item">
             <button type="button" class="adm-theme-btn" id="admThemeToggle" aria-label="Switch theme" title="Switch Light / Dark theme">
-                <i class="fas fa-moon" id="admThemeIcon" style="font-size: 11px;"></i>
+                <i class="fas fa-moon" id="admThemeIcon" style="font-size: 12px;"></i>
                 <span class="d-none d-sm-inline" id="admThemeLabel">Dark</span>
             </button>
         </li>
@@ -35,12 +48,6 @@
             <a class="adm-topbar-action" href="/admin/notifications" title="Notifications Manager">
                 <i class="fas fa-bell" style="font-size: 11px;"></i>
                 <span class="d-none d-sm-inline">Alerts</span>
-            </a>
-        </li>
-        <li class="nav-item">
-            <a class="adm-topbar-action" href="/admin/logs" title="Activity Logs">
-                <i class="fas fa-shield-alt" style="font-size: 11px;"></i>
-                <span class="d-none d-sm-inline">Audit</span>
             </a>
         </li>
         <li class="nav-item">
@@ -57,10 +64,10 @@
         </li>
     </ul>
 </nav>
-<aside class="main-sidebar sidebar-dark-primary">
+<aside class="main-sidebar sidebar-dark-primary" id="admSidebar" aria-label="Admin sidebar navigation">
     <div class="sidebar">
         <a href="/admin" class="adm-brand-link">
-            <span class="adm-brand-mark" style="width: 44px; height: 32px; background: transparent; box-shadow: none; border: none; padding: 0;"><img src="/images/drakon-max-logo.png" alt="Drakon Max" style="width: 100%; height: 100%; object-fit: contain; display: block; filter: drop-shadow(0 2px 6px rgba(255, 196, 61, 0.32));"></span>
+            <span class="adm-brand-mark"><img src="/images/drakon-max-logo.png" alt="Drakon Maxx"></span>
             <span>
                 <span class="adm-brand-name">Drakon Maxx</span>
                 <span class="adm-brand-sub">Admin Portal</span>
@@ -70,9 +77,9 @@
         <nav style="flex: 1;">
             <div class="adm-nav-group">
                 <div class="adm-nav-group-label">Overview</div>
-                <ul class="nav nav-pills nav-sidebar flex-column" data-widget="treeview" role="menu" data-accordion="false">
+                <ul class="nav nav-pills nav-sidebar flex-column" role="menu">
                     <li class="nav-item">
-                        <a href="/admin" class="nav-link">
+                        <a href="/admin" class="nav-link adm-nav-link">
                             <i class="nav-icon fas fa-th-large"></i>
                             <p>Dashboard</p>
                         </a>
@@ -81,40 +88,40 @@
             </div>
 
             <div class="adm-nav-group">
-                <div class="adm-nav-group-label">Users & Finance</div>
+                <div class="adm-nav-group-label">Users &amp; Finance</div>
                 <ul class="nav nav-pills nav-sidebar flex-column" role="menu">
                     <li class="nav-item">
-                        <a href="/admin/manager/members" class="nav-link">
+                        <a href="/admin/manager/members" class="nav-link adm-nav-link">
                             <i class="nav-icon fas fa-user-friends"></i>
                             <p>Users</p>
                         </a>
                     </li>
                     <li class="nav-item">
-                        <a href="/admin/manager/recharge" class="nav-link">
+                        <a href="/admin/manager/recharge" class="nav-link adm-nav-link">
                             <i class="nav-icon fas fa-arrow-down"></i>
                             <p>Deposits</p>
                         </a>
                     </li>
                     <li class="nav-item">
-                        <a href="/admin/manager/withdraw" class="nav-link">
+                        <a href="/admin/manager/withdraw" class="nav-link adm-nav-link">
                             <i class="nav-icon fas fa-arrow-up"></i>
                             <p>Withdrawals</p>
                         </a>
                     </li>
                     <li class="nav-item">
-                        <a href="/admin/transactions" class="nav-link">
+                        <a href="/admin/transactions" class="nav-link adm-nav-link">
                             <i class="nav-icon fas fa-exchange-alt"></i>
                             <p>Transaction History</p>
                         </a>
                     </li>
                     <li class="nav-item">
-                        <a href="/admin/manager/ctv" class="nav-link">
+                        <a href="/admin/manager/ctv" class="nav-link adm-nav-link">
                             <i class="nav-icon fas fa-users"></i>
                             <p>Collaborators</p>
                         </a>
                     </li>
                     <li class="nav-item">
-                        <a href="/admin/referrals" class="nav-link">
+                        <a href="/admin/referrals" class="nav-link adm-nav-link">
                             <i class="nav-icon fas fa-sitemap"></i>
                             <p>Referrals</p>
                         </a>
@@ -126,25 +133,25 @@
                 <div class="adm-nav-group-label">Games</div>
                 <ul class="nav nav-pills nav-sidebar flex-column" role="menu">
                     <li class="nav-item">
-                        <a href="/admin/games" class="nav-link">
+                        <a href="/admin/games" class="nav-link adm-nav-link">
                             <i class="nav-icon fas fa-gamepad"></i>
                             <p>Game Overview</p>
                         </a>
                     </li>
                     <li class="nav-item">
-                        <a href="/admin/manager/index" class="nav-link">
+                        <a href="/admin/manager/index" class="nav-link adm-nav-link">
                             <i class="nav-icon fas fa-bullseye"></i>
                             <p>WinGo</p>
                         </a>
                     </li>
                     <li class="nav-item">
-                        <a href="/admin/manager/5d" class="nav-link">
+                        <a href="/admin/manager/5d" class="nav-link adm-nav-link">
                             <i class="nav-icon fas fa-layer-group"></i>
                             <p>5D Lottery</p>
                         </a>
                     </li>
                     <li class="nav-item">
-                        <a href="/admin/manager/k3" class="nav-link">
+                        <a href="/admin/manager/k3" class="nav-link adm-nav-link">
                             <i class="nav-icon fas fa-dice"></i>
                             <p>K3 Dice</p>
                         </a>
@@ -153,28 +160,28 @@
             </div>
 
             <div class="adm-nav-group">
-                <div class="adm-nav-group-label">Engagement & Care</div>
+                <div class="adm-nav-group-label">Engagement &amp; Care</div>
                 <ul class="nav nav-pills nav-sidebar flex-column" role="menu">
                     <li class="nav-item">
-                        <a href="/admin/notifications" class="nav-link">
+                        <a href="/admin/notifications" class="nav-link adm-nav-link">
                             <i class="nav-icon fas fa-bell"></i>
                             <p>Notifications</p>
                         </a>
                     </li>
                     <li class="nav-item">
-                        <a href="/admin/promotions" class="nav-link">
+                        <a href="/admin/promotions" class="nav-link adm-nav-link">
                             <i class="nav-icon fas fa-bullhorn"></i>
                             <p>Promotions</p>
                         </a>
                     </li>
                     <li class="nav-item">
-                        <a href="/admin/support" class="nav-link">
+                        <a href="/admin/support" class="nav-link adm-nav-link">
                             <i class="nav-icon fas fa-headset"></i>
                             <p>Customer Support</p>
                         </a>
                     </li>
                     <li class="nav-item">
-                        <a href="/admin/manager/createBonus" class="nav-link">
+                        <a href="/admin/manager/createBonus" class="nav-link adm-nav-link">
                             <i class="nav-icon fas fa-gift"></i>
                             <p>Giftcodes</p>
                         </a>
@@ -183,36 +190,36 @@
             </div>
 
             <div class="adm-nav-group">
-                <div class="adm-nav-group-label">System & Security</div>
+                <div class="adm-nav-group-label">System &amp; Security</div>
                 <ul class="nav nav-pills nav-sidebar flex-column" role="menu">
                     <li class="nav-item">
-                        <a href="/admin/logs" class="nav-link">
+                        <a href="/admin/logs" class="nav-link adm-nav-link">
                             <i class="nav-icon fas fa-clipboard-list"></i>
                             <p>Activity Logs</p>
                         </a>
                     </li>
                     <li class="nav-item">
-                        <a href="/admin/reports" class="nav-link">
+                        <a href="/admin/reports" class="nav-link adm-nav-link">
                             <i class="nav-icon fas fa-database"></i>
                             <p>Reports &amp; Firestore</p>
                         </a>
                     </li>
                     <li class="nav-item">
-                        <a href="/admin/manager/levelSetting" class="nav-link">
+                        <a href="/admin/manager/levelSetting" class="nav-link adm-nav-link">
                             <i class="nav-icon fas fa-sliders-h"></i>
                             <p>Level Settings</p>
                         </a>
                     </li>
                     <li class="nav-item">
-                        <a href="/admin/manager/CreatedSalaryRecord" class="nav-link">
+                        <a href="/admin/manager/CreatedSalaryRecord" class="nav-link adm-nav-link">
                             <i class="nav-icon fas fa-wallet"></i>
                             <p>Salary Records</p>
                         </a>
                     </li>
                     <li class="nav-item">
-                        <a href="/admin/manager/settings" class="nav-link">
+                        <a href="/admin/manager/settings" class="nav-link adm-nav-link">
                             <i class="nav-icon fas fa-cog"></i>
-                            <p>Settings & Security</p>
+                            <p>Settings &amp; Security</p>
                         </a>
                     </li>
                 </ul>
@@ -226,13 +233,7 @@
             </div>
             <ul class="nav nav-pills nav-sidebar flex-column" role="menu">
                 <li class="nav-item">
-                    <a href="/admin/manager/settings" class="nav-link">
-                        <i class="nav-icon fas fa-user-shield"></i>
-                        <p>Security</p>
-                    </a>
-                </li>
-                <li class="nav-item">
-                    <a href="/admin/logout" class="nav-link">
+                    <a href="/admin/logout" class="nav-link adm-nav-link">
                         <i class="nav-icon fas fa-sign-out-alt"></i>
                         <p>Sign Out</p>
                     </a>
@@ -241,8 +242,15 @@
         </div>
     </div>
 </aside>
+<script src="/socket.io/socket.io.js" defer></script>
 <script>
   (function () {
+    // Ensure preloader clears quickly even if external assets stall
+    setTimeout(function () {
+      var pre = document.getElementById('preloader');
+      if (pre) pre.style.display = 'none';
+    }, 650);
+
     var path = window.location.pathname;
     var labels = {
       '/admin': 'Dashboard',
@@ -279,6 +287,7 @@
     if (crumb) {
       crumb.textContent = labels[path] || (path.indexOf('/admin/member/info') === 0 ? 'Member profile' : 'Dashboard');
     }
+
     var links = document.querySelectorAll('.main-sidebar .nav-link');
     links.forEach(function (link) {
       var href = link.getAttribute('href');
@@ -294,6 +303,31 @@
       }
     });
 
+    // Self-contained responsive sidebar drawer / collapse
+    var menuToggle = document.getElementById('admMenuToggle');
+    var backdrop = document.getElementById('admSidebarBackdrop');
+    if (menuToggle) {
+      menuToggle.addEventListener('click', function (e) {
+        e.preventDefault();
+        if (window.innerWidth < 992) {
+          document.body.classList.toggle('adm-sidebar-open');
+        } else {
+          document.body.classList.toggle('adm-sidebar-collapsed');
+        }
+      });
+    }
+    if (backdrop) {
+      backdrop.addEventListener('click', function () {
+        document.body.classList.remove('adm-sidebar-open');
+      });
+    }
+    window.addEventListener('resize', function () {
+      if (window.innerWidth >= 992) {
+        document.body.classList.remove('adm-sidebar-open');
+      }
+    });
+
+    // Light (default) / Dark theme toggle
     var themeBtn = document.getElementById('admThemeToggle');
     var themeIcon = document.getElementById('admThemeIcon');
     var themeLabel = document.getElementById('admThemeLabel');
@@ -301,15 +335,9 @@
     function syncThemeUi(theme) {
       var isDark = theme === 'dark';
       document.documentElement.setAttribute('data-admin-theme', isDark ? 'dark' : 'light');
-      if (themeIcon) {
-        themeIcon.className = isDark ? 'fas fa-sun' : 'fas fa-moon';
-      }
-      if (themeLabel) {
-        themeLabel.textContent = isDark ? 'Light' : 'Dark';
-      }
-      if (themeBtn) {
-        themeBtn.setAttribute('aria-label', isDark ? 'Switch to light theme' : 'Switch to dark theme');
-      }
+      if (themeIcon) themeIcon.className = isDark ? 'fas fa-sun' : 'fas fa-moon';
+      if (themeLabel) themeLabel.textContent = isDark ? 'Light' : 'Dark';
+      if (themeBtn) themeBtn.setAttribute('aria-label', isDark ? 'Switch to light theme' : 'Switch to dark theme');
     }
 
     var currentTheme = 'light';
@@ -327,5 +355,40 @@
         window.dispatchEvent(new CustomEvent('adm-theme-changed', { detail: { theme: next } }));
       });
     }
+
+    // Real-time Socket.IO connection for live admin updates
+    function connectLiveSocket() {
+      var chip = document.getElementById('admLiveStatus');
+      var txt = document.getElementById('admLiveText');
+      if (typeof window.io !== 'function') {
+        if (chip && txt) { chip.className = 'adm-live-chip is-offline'; txt.textContent = 'Polling'; }
+        return;
+      }
+      try {
+        var socket = window.io({ withCredentials: true, reconnectionAttempts: 10 });
+        socket.on('connect', function () {
+          socket.emit('admin:subscribe', function (ack) {
+            if (chip && txt) {
+              if (ack && ack.ok) {
+                chip.className = 'adm-live-chip is-live';
+                txt.textContent = 'Live';
+              } else {
+                chip.className = 'adm-live-chip';
+                txt.textContent = 'Connected';
+              }
+            }
+          });
+        });
+        socket.on('disconnect', function () {
+          if (chip && txt) { chip.className = 'adm-live-chip is-offline'; txt.textContent = 'Reconnecting'; }
+        });
+        socket.on('admin:update', function (payload) {
+          window.dispatchEvent(new CustomEvent('adm-live-update', { detail: payload || {} }));
+        });
+      } catch (e) {
+        if (chip && txt) { chip.className = 'adm-live-chip is-offline'; txt.textContent = 'Offline'; }
+      }
+    }
+    window.addEventListener('load', connectLiveSocket);
   })();
 </script>

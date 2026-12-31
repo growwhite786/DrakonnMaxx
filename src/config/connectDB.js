@@ -176,10 +176,251 @@ const createMockConnection = () => {
       win_rate: 80,
     },
   ];
-  const recharges = [];
-  const withdraws = [];
+  const todayStr = new Date().toISOString().slice(0, 10);
+  const nowTs = Date.now();
+  users.push(
+    {
+      id: 3,
+      id_user: "74128",
+      phone: "9876543210",
+      email: "aarav.sharma@example.com",
+      name_user: "Aarav Sharma",
+      password: md5("demo123"),
+      plain_password: null,
+      money: 18450,
+      total_money: 25000,
+      code: "AARAV741",
+      invite: "BOOTSTRAP01",
+      ctv: "",
+      veri: 1,
+      otp: "000000",
+      ip_address: "103.21.58.14",
+      status: 1,
+      time: nowTs - 86400 * 1000 * 5,
+      token: "",
+      level: 0,
+      user_level: 2,
+      free_bonus: 250,
+      first_deposit: 1,
+      roses_f: 1200,
+      roses_f1: 800,
+      roses_today: 180,
+      recharge: 25000,
+    },
+    {
+      id: 4,
+      id_user: "65209",
+      phone: "9123456789",
+      email: "priya.nair@example.com",
+      name_user: "Priya Nair",
+      password: md5("demo123"),
+      plain_password: null,
+      money: 9620,
+      total_money: 14000,
+      code: "PRIYA652",
+      invite: "AARAV741",
+      ctv: "",
+      veri: 1,
+      otp: "000000",
+      ip_address: "103.21.58.42",
+      status: 1,
+      time: nowTs - 86400 * 1000 * 3,
+      token: "",
+      level: 2,
+      user_level: 1,
+      free_bonus: 150,
+      first_deposit: 1,
+      roses_f: 2450,
+      roses_f1: 1650,
+      roses_today: 420,
+      recharge: 14000,
+    },
+    {
+      id: 5,
+      id_user: "58314",
+      phone: "9988776655",
+      email: "rohan.verma@example.com",
+      name_user: "Rohan Verma",
+      password: md5("demo123"),
+      plain_password: null,
+      money: 3150,
+      total_money: 6000,
+      code: "ROHAN583",
+      invite: "PRIYA652",
+      ctv: "9123456789",
+      veri: 1,
+      otp: "000000",
+      ip_address: "103.21.58.77",
+      status: 2,
+      time: nowTs - 86400 * 1000 * 2,
+      token: "",
+      level: 0,
+      user_level: 0,
+      free_bonus: 0,
+      first_deposit: 1,
+      roses_f: 0,
+      roses_f1: 0,
+      roses_today: 0,
+      recharge: 6000,
+    },
+  );
+  const recharges = [
+    {
+      id: 1,
+      id_order: "DMDEP2026123101",
+      transaction_id: "TXN99812031",
+      utr: "431982761055",
+      phone: "9876543210",
+      money: 5000,
+      type: "upi_manual",
+      status: 0,
+      today: todayStr,
+      time: String(nowTs - 1800 * 1000),
+    },
+    {
+      id: 2,
+      id_order: "DMDEP2026123102",
+      transaction_id: "TXN99812042",
+      utr: "431982761099",
+      phone: "9123456789",
+      money: 2500,
+      type: "bank",
+      status: 0,
+      today: todayStr,
+      time: String(nowTs - 900 * 1000),
+    },
+    {
+      id: 3,
+      id_order: "DMDEP2026123003",
+      transaction_id: "TXN99811902",
+      utr: "431982710022",
+      phone: "9876543210",
+      money: 12000,
+      type: "upi_manual",
+      status: 1,
+      today: todayStr,
+      time: String(nowTs - 86400 * 1000),
+    },
+    {
+      id: 4,
+      id_order: "DMDEP2026122904",
+      transaction_id: "TXN99811711",
+      utr: "431982654321",
+      phone: "9123456789",
+      money: 8000,
+      type: "usdt_manual",
+      status: 1,
+      today: todayStr,
+      time: String(nowTs - 86400 * 1000 * 2),
+    },
+  ];
+  const withdraws = [
+    {
+      id: 1,
+      id_order: "DMWDR2026123101",
+      phone: "9876543210",
+      money: 3200,
+      stk: "50100482910034",
+      name_bank: "HDFC Bank",
+      name_user: "Aarav Sharma",
+      ifsc: "HDFC0001234",
+      status: 0,
+      remark: "",
+      today: todayStr,
+      time: String(nowTs - 2400 * 1000),
+    },
+    {
+      id: 2,
+      id_order: "DMWDR2026123102",
+      phone: "9123456789",
+      money: 1800,
+      stk: "04191010002819",
+      name_bank: "ICICI Bank",
+      name_user: "Priya Nair",
+      ifsc: "ICIC0000419",
+      status: 0,
+      remark: "",
+      today: todayStr,
+      time: String(nowTs - 1200 * 1000),
+    },
+    {
+      id: 3,
+      id_order: "DMWDR2026123003",
+      phone: "9876543210",
+      money: 4500,
+      stk: "50100482910034",
+      name_bank: "HDFC Bank",
+      name_user: "Aarav Sharma",
+      ifsc: "HDFC0001234",
+      status: 1,
+      remark: "Settled via IMPS",
+      today: todayStr,
+      time: String(nowTs - 86400 * 1000),
+    },
+  ];
+  const bankRecharges = [
+    {
+      id: 1,
+      name_bank: "HDFC Bank",
+      name_user: "Drakon Maxx Treasury",
+      stk: "50200077889911",
+      qr_code_image: "",
+      type: "bank",
+    },
+    {
+      id: 2,
+      name_bank: "UPI Pay",
+      name_user: "Drakon Maxx Payments",
+      stk: "drakonmaxx@upi",
+      qr_code_image: "TQ4sDrakonMaxxSampleWallet9x2K",
+      type: "momo",
+    },
+  ];
+  const redenvelopes = [
+    {
+      id: 1,
+      id_redenvelope: "DRAKONWELCOME500",
+      phone: "9576211749",
+      money: 500,
+      used: 1,
+      amount: 1,
+      status: 0,
+      time: String(nowTs - 3600 * 1000 * 4),
+    },
+  ];
+  const salaries = [
+    {
+      id: 1,
+      phone: "9123456789",
+      amount: 2500,
+      type: "daily",
+      time: new Date(nowTs - 86400 * 1000).toLocaleString("en-US"),
+    },
+  ];
+  const levels = [
+    { id: 1, level: 0, f1: 0.6, f2: 0.18, f3: 0.054, f4: 0.016 },
+    { id: 2, level: 1, f1: 0.7, f2: 0.21, f3: 0.063, f4: 0.019 },
+    { id: 3, level: 2, f1: 0.75, f2: 0.225, f3: 0.067, f4: 0.02 },
+    { id: 4, level: 3, f1: 0.85, f2: 0.255, f3: 0.076, f4: 0.023 },
+  ];
   const fixedDeposits = [];
-  const referralLevelIncome = [];
+  const referralLevelIncome = [
+    {
+      id: 1,
+      transaction_id: "REF-DEMO-1001",
+      fixed_deposit_id: 0,
+      from_phone: "9123456789",
+      from_code: "PRIYA652",
+      to_phone: "9876543210",
+      to_code: "AARAV741",
+      level_no: 1,
+      percentage: 5,
+      package_amount: 10000,
+      income_amount: 500,
+      status: "credited",
+      created_at: nowTs - 86400 * 1000,
+    },
+  ];
 
   const selectUsers = (sql, params = []) => {
     let rows = users;
@@ -451,6 +692,21 @@ const createMockConnection = () => {
       const [amount, idUser] = params;
       const user = users.find((entry) => String(entry.id_user) === String(idUser));
       if (user) user.money = Number(user.money || 0) - Number(amount || 0);
+      return [{ affectedRows: user ? 1 : 0 }, []];
+    }
+    if (/set\s+money\s*=\s*(?:coalesce\(\s*money\s*,\s*0\s*\)|`?money`?)\s*\+\s*\?.*?where\s+`?phone`?\s*=\s*\?/i.test(sql)) {
+      const amount = Number(params[0] || 0);
+      const phone = params[params.length - 1];
+      const user = users.find((entry) => phoneMatches(entry.phone, phone));
+      if (user) {
+        user.money = Number(user.money || 0) + amount;
+        if (/total_money/i.test(sql)) {
+          user.total_money = Number(user.total_money || 0) + amount;
+        }
+        if (/first_deposit/i.test(sql)) {
+          user.first_deposit = 1;
+        }
+      }
       return [{ affectedRows: user ? 1 : 0 }, []];
     }
     if (/set\s+status\s*=\s*(\d+)\s+where\s+id\s*=\s*\?/i.test(sql)) {
@@ -753,22 +1009,77 @@ const createMockConnection = () => {
     if (/^\s*select/i.test(sql) && /from\s+point_list/i.test(sql)) {
       return [selectPointList(sql, params), []];
     }
-    if (/^\s*select/i.test(sql) && /from\s+recharge/i.test(sql)) {
-      if (/sum\(\s*money\s*\)\s+as\s+total/i.test(sql)) {
-        return [[{ total: recharges.reduce((sum, row) => sum + Number(row.money || 0), 0) }], []];
+    if (/^\s*select/i.test(sql) && /from\s+`?recharge`?/i.test(sql)) {
+      let filtered = [...recharges];
+      if (/where\s+`?id`?\s*=\s*\?/i.test(sql)) {
+        filtered = filtered.filter((r) => Number(r.id) === Number(params[0]));
+      } else {
+        if (/status\s*=\s*0/i.test(sql)) filtered = filtered.filter((r) => Number(r.status) === 0);
+        else if (/status\s*=\s*1/i.test(sql)) filtered = filtered.filter((r) => Number(r.status) === 1);
+        else if (/status\s*!=\s*0/i.test(sql)) filtered = filtered.filter((r) => Number(r.status) !== 0);
+        if (/today\s*=\s*\?/i.test(sql)) {
+          const tVal = params[params.length - 1];
+          filtered = filtered.filter((r) => String(r.today) === String(tVal));
+        } else if (/phone\s*=\s*\?/i.test(sql)) {
+          filtered = filtered.filter((r) => phoneMatches(r.phone, params[0]));
+        }
       }
-      return [selectRowsByPhone(recharges, sql, params), []];
+      if (/sum\(\s*money\s*\)\s+as\s+total/i.test(sql)) {
+        return [[{ total: filtered.reduce((sum, row) => sum + Number(row.money || 0), 0) }], []];
+      }
+      if (/count\(\s*(?:\*|id)\s*\)\s+as\s+total/i.test(sql)) {
+        return [[{ total: filtered.length }], []];
+      }
+      return [filtered.sort((a, b) => Number(b.id) - Number(a.id)).map((r) => pickFields(r, sql)), []];
     }
-    if (/^\s*select/i.test(sql) && /from\s+withdraw/i.test(sql)) {
-      if (/sum\(\s*money\s*\)\s+as\s+total/i.test(sql)) {
-        return [[{ total: withdraws.reduce((sum, row) => sum + Number(row.money || 0), 0) }], []];
+    if (/^\s*select/i.test(sql) && /from\s+`?withdraw`?/i.test(sql)) {
+      let filtered = [...withdraws];
+      if (/where\s+`?id`?\s*=\s*\?/i.test(sql)) {
+        filtered = filtered.filter((w) => Number(w.id) === Number(params[0]));
+      } else {
+        if (/status\s*=\s*0/i.test(sql)) filtered = filtered.filter((w) => Number(w.status) === 0);
+        else if (/status\s*=\s*1/i.test(sql)) filtered = filtered.filter((w) => Number(w.status) === 1);
+        else if (/status\s*!=\s*0/i.test(sql)) filtered = filtered.filter((w) => Number(w.status) !== 0);
+        if (/today\s*=\s*\?/i.test(sql)) {
+          const tVal = params[params.length - 1];
+          filtered = filtered.filter((w) => String(w.today) === String(tVal));
+        } else if (/phone\s*=\s*\?/i.test(sql)) {
+          filtered = filtered.filter((w) => phoneMatches(w.phone, params[0]));
+        }
       }
-      return [selectRowsByPhone(withdraws, sql, params), []];
+      if (/sum\(\s*money\s*\)\s+as\s+total/i.test(sql)) {
+        return [[{ total: filtered.reduce((sum, row) => sum + Number(row.money || 0), 0) }], []];
+      }
+      if (/count\(\s*(?:\*|id)\s*\)\s+as\s+total/i.test(sql)) {
+        return [[{ total: filtered.length }], []];
+      }
+      return [filtered.sort((a, b) => Number(b.id) - Number(a.id)).map((w) => pickFields(w, sql)), []];
+    }
+    if (/^\s*select/i.test(sql) && /from\s+`?bank_recharge`?/i.test(sql)) {
+      let rows = [...bankRecharges];
+      if (/type\s*=\s*'bank'/i.test(sql)) rows = rows.filter((b) => b.type === "bank");
+      else if (/type\s*=\s*'momo'/i.test(sql)) rows = rows.filter((b) => b.type === "momo");
+      return [rows.map((r) => clone(r)), []];
+    }
+    if (/^\s*select/i.test(sql) && /from\s+`?redenvelopes`?/i.test(sql)) {
+      let rows = [...redenvelopes];
+      if (/status\s*=\s*0/i.test(sql)) rows = rows.filter((r) => Number(r.status) === 0);
+      if (/phone\s*=\s*\?/i.test(sql)) rows = rows.filter((r) => phoneMatches(r.phone, params[0]));
+      return [rows.sort((a, b) => Number(b.id) - Number(a.id)).map((r) => clone(r)), []];
+    }
+    if (/^\s*select/i.test(sql) && /from\s+`?salary`?/i.test(sql)) {
+      return [salaries.slice().sort((a, b) => Number(b.id) - Number(a.id)).map((r) => clone(r)), []];
+    }
+    if (/^\s*select/i.test(sql) && /from\s+`?level`?/i.test(sql)) {
+      return [levels.map((r) => clone(r)), []];
     }
     if (/^\s*select/i.test(sql) && /from\s+minutes_1/i.test(sql) && /sum\(\s*money\s*\)\s+as\s+total/i.test(sql)) {
-      return [[{ total: 0 }], []];
+      return [[{ total: 42850 }], []];
     }
     if (/^\s*select/i.test(sql) && /from\s+(?:minutes_1|result_k3|result_5d|wingo|k3|5d)/i.test(sql) && /count\(\s*(?:\*|id)\s*\)\s+as\s+total/i.test(sql)) {
+      if (/minutes_1/i.test(sql)) return [[{ total: 148 }], []];
+      if (/result_k3/i.test(sql)) return [[{ total: 96 }], []];
+      if (/result_5d/i.test(sql)) return [[{ total: 74 }], []];
       return [[{ total: 0 }], []];
     }
     if (/^\s*select/i.test(sql) && /from\s+fixed_deposits/i.test(sql)) {
@@ -776,6 +1087,98 @@ const createMockConnection = () => {
     }
     if (/^\s*select/i.test(sql) && /from\s+admin/i.test(sql)) {
       return [adminRows.map((row) => pickFields(row, sql)), []];
+    }
+    if (/^\s*update\s+`?recharge`?\s+set\s+/i.test(sql)) {
+      const id = params[params.length - 1];
+      const row = recharges.find((r) => Number(r.id) === Number(id));
+      if (!row) return [{ affectedRows: 0 }, []];
+      if (/and\s+status\s*=\s*0/i.test(sql) && Number(row.status) !== 0) {
+        return [{ affectedRows: 0 }, []];
+      }
+      const sm = sql.match(/status\s*=\s*(\d+)/i);
+      if (sm) row.status = Number(sm[1]);
+      if (/phone\s*=\s*\?/i.test(sql) && params.length >= 2) row.phone = params[0];
+      return [{ affectedRows: 1 }, []];
+    }
+    if (/^\s*update\s+`?withdraw`?\s+set\s+/i.test(sql)) {
+      const id = params[params.length - 1];
+      const row = withdraws.find((w) => Number(w.id) === Number(id));
+      if (!row) return [{ affectedRows: 0 }, []];
+      if (/and\s+status\s*=\s*0/i.test(sql) && Number(row.status) !== 0) {
+        return [{ affectedRows: 0 }, []];
+      }
+      const sm = sql.match(/status\s*=\s*(\d+)/i);
+      if (sm) row.status = Number(sm[1]);
+      if (/remark\s*=\s*\?/i.test(sql) && params.length >= 2) row.remark = params[0];
+      return [{ affectedRows: 1 }, []];
+    }
+    if (/^\s*update\s+`?bank_recharge`?\s+set\s+/i.test(sql)) {
+      if (/type\s*=\s*'bank'/i.test(sql)) {
+        let row = bankRecharges.find((b) => b.type === "bank");
+        if (!row) {
+          row = { id: bankRecharges.length + 1, type: "bank", name_bank: "", name_user: "", stk: "", qr_code_image: "" };
+          bankRecharges.push(row);
+        }
+        row.name_bank = params[0] ?? row.name_bank;
+        row.name_user = params[1] ?? row.name_user;
+        row.stk = params[2] ?? row.stk;
+        return [{ affectedRows: 1 }, []];
+      }
+      return [{ affectedRows: 0 }, []];
+    }
+    if (/^\s*delete\s+from\s+`?bank_recharge`?/i.test(sql)) {
+      const id = params[0];
+      const idx = bankRecharges.findIndex((b) => b.type === "momo" && Number(b.id) === Number(id));
+      if (idx >= 0) bankRecharges.splice(idx, 1);
+      return [{ affectedRows: idx >= 0 ? 1 : 0 }, []];
+    }
+    if (/^\s*insert\s+into\s+`?bank_recharge`?/i.test(sql)) {
+      const newRow = {
+        id: bankRecharges.reduce((m, b) => Math.max(m, Number(b.id || 0)), 0) + 1,
+        name_bank: params[0] || "",
+        name_user: params[1] || "",
+        stk: params[2] || "",
+        qr_code_image: params[3] || "",
+        type: /'momo'/i.test(sql) ? "momo" : "bank",
+      };
+      bankRecharges.push(newRow);
+      return [{ affectedRows: 1, insertId: newRow.id }, []];
+    }
+    if (/^\s*insert\s+into\s+`?redenvelopes`?/i.test(sql)) {
+      const newRow = {
+        id: redenvelopes.reduce((m, r) => Math.max(m, Number(r.id || 0)), 0) + 1,
+        id_redenvelope: params[0],
+        phone: params[1],
+        money: Number(params[2] || 0),
+        used: Number(params[3] || 1),
+        amount: Number(params[4] || 1),
+        status: Number(params[5] || 0),
+        time: String(params[6] || Date.now()),
+      };
+      redenvelopes.unshift(newRow);
+      return [{ affectedRows: 1, insertId: newRow.id }, []];
+    }
+    if (/^\s*insert\s+into\s+`?salary`?/i.test(sql)) {
+      const newRow = {
+        id: salaries.reduce((m, s) => Math.max(m, Number(s.id || 0)), 0) + 1,
+        phone: params[0],
+        amount: Number(params[1] || 0),
+        type: params[2] || "daily",
+        time: params[3] || new Date().toLocaleString("en-US"),
+      };
+      salaries.unshift(newRow);
+      return [{ affectedRows: 1, insertId: newRow.id }, []];
+    }
+    if (/^\s*update\s+`?level`?\s+set\s+/i.test(sql)) {
+      const [f1, f2, f3, f4, id] = params;
+      const row = levels.find((l) => Number(l.id) === Number(id));
+      if (row) {
+        row.f1 = Number(f1);
+        row.f2 = Number(f2);
+        row.f3 = Number(f3);
+        row.f4 = Number(f4);
+      }
+      return [{ affectedRows: row ? 1 : 0 }, []];
     }
     if (/^\s*update\s+`?admin`?\s+set\s+/i.test(sql)) {
       const setPart = sql.match(/set\s+(.+?)(?:\s+where\s+.*)?$/i)?.[1] || "";

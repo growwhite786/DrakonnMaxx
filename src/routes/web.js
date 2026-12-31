@@ -206,6 +206,9 @@ const initWebRouter = (app) => {
     router.get('/admin/logout', platformController.adminLogout);
     router.post('/admin/logout', platformController.adminLogout);
     router.get('/api/admin/auth/status', platformController.adminAuthStatus);
+    router.get('/api/admin/auth/recovery-info', platformController.apiAdminRecoveryInfo);
+    router.post('/api/admin/auth/forgot/request', platformController.apiAdminForgotRequest);
+    router.post('/api/admin/auth/forgot/reset', platformController.apiAdminForgotReset);
     router.post('/api/admin/auth/setup', platformController.adminSetupSubmit);
     router.post('/api/admin/auth/login', platformController.adminLoginSubmit);
     router.post('/api/admin/auth/firebase', platformController.adminFirebaseLoginSubmit);

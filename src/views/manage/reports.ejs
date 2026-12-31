@@ -10,7 +10,6 @@
   <link rel="stylesheet" href="/dist/css/adminlte.min.css">
   <link rel="stylesheet" href="/css/admin.css">
   <link rel="stylesheet" href="/css/admin-modern.css">
-  <link href="//cdn.jsdelivr.net/npm/@sweetalert2/theme-dark@4/dark.css" rel="stylesheet">
 </head>
 
 <body class="hold-transition sidebar-mini layout-fixed layout-navbar-fixed">
@@ -92,7 +91,7 @@
           </div>
           <div class="adm-card-body">
             <label for="reportNote" style="display:block;font-size:12.5px;color:var(--adm-text-secondary);margin-bottom:6px;">Optional note to include in report</label>
-            <input id="reportNote" type="text" placeholder="Daily check-in summary or incident note" style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.16);background:rgba(15,18,26,0.8);color:#fff;margin-bottom:12px;">
+            <input id="reportNote" type="text" class="adm-input" placeholder="Daily check-in summary or incident note" style="margin-bottom:12px;">
             <div style="display:flex;gap:10px;flex-wrap:wrap;">
               <a id="mailtoDraftLink" href="mailto:<%= encodeURIComponent(reportRecipientEmail) %>?subject=Drakon%20Maxx%20Report" class="adm-btn adm-btn-secondary">
                 <i class="fas fa-envelope-open-text" style="margin-right:6px;"></i>Open Email Draft

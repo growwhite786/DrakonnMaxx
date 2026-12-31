@@ -16,6 +16,13 @@ const isLocalBypass = (process.env.SKIP_DB || '').toString().trim().toLowerCase(
 
 let timeNow = Date.now();
 
+const emitAdminUpdate = (req, type, extra = {}) => {
+    try {
+        const io = req?.app?.get?.('io');
+        if (io) io.to('admin').emit('admin:update', { type, at: Date.now(), ...extra });
+    } catch {}
+};
+
 const getDbClient = async () => {
     if (typeof connection.getConnection === 'function') {
         return connection.getConnection();
@@ -536,6 +543,7 @@ const changeAdmin = async (req, res) => {
                 details: `Set next WinGo result (${mapped.col}) to ${rawValue}.`,
                 ip: getClientIp(req),
             });
+            emitAdminUpdate(req, 'game', { game: mapped.game });
             return res.status(200).json({
                 message: 'Editing results successfully',
                 status: true,
@@ -889,6 +897,7 @@ const rechargeDuyet = async (req, res) => {
                 details: `Approved deposit of ₹${baseMoney} for ${userPhone}.`,
                 ip: getClientIp(req),
             });
+            emitAdminUpdate(req, 'deposit', { id, action: 'confirm', amount: baseMoney });
             return res.status(200).json({
                 message: 'Successful application confirmation',
                 status: true,
@@ -926,6 +935,7 @@ const rechargeDuyet = async (req, res) => {
             });
         }
 
+        if (getAffectedRows(result) > 0) emitAdminUpdate(req, 'deposit', { id, action: 'delete' });
         return res.status(200).json({
             message: getAffectedRows(result) ? 'Cancellation successful' : 'Recharge was already processed',
             status: getAffectedRows(result) > 0,
@@ -997,6 +1007,9 @@ const handlWithdraw = async (req, res) => {
                 ip: getClientIp(req),
             });
         }
+        if (info?.[0] && Number(result?.affectedRows || 0) > 0) {
+            emitAdminUpdate(req, 'withdrawal', { id, action: 'confirm' });
+        }
         return res.status(200).json({
             message: 'Successful application confirmation',
             status: true,
@@ -1022,6 +1035,9 @@ const handlWithdraw = async (req, res) => {
                 details: `Rejected and refunded withdrawal of ₹${info[0].money || 0} for ${info[0].phone || ''}.`,
                 ip: getClientIp(req),
             });
+        }
+        if (info?.[0] && Number(result?.affectedRows || 0) > 0) {
+            emitAdminUpdate(req, 'withdrawal', { id, action: 'delete' });
         }
         return res.status(200).json({
             message: 'Cancel successfully',
@@ -1060,6 +1076,7 @@ const settingBank = async (req, res) => {
                 details: `Updated bank deposit account (${name_bank || '—'}).`,
                 ip: getClientIp(req),
             });
+            emitAdminUpdate(req, 'settings', { target: 'bank' });
             return res.status(200).json({
                 message: 'Successful change',
                 status: true,
@@ -1095,6 +1112,7 @@ const settingBank = async (req, res) => {
                 ip: getClientIp(req),
             });
 
+            emitAdminUpdate(req, 'settings', { target: 'momo' });
             return res.status(200).json({
                 message: 'Successfully changed',
                 status: true,
@@ -1137,6 +1155,7 @@ const settingCskh = async (req, res) => {
         details: 'Updated Telegram, support, and app links.',
         ip: getClientIp(req),
     });
+    emitAdminUpdate(req, 'settings', { target: 'links' });
     return res.status(200).json({
         message: 'Successful change',
         status: true,
@@ -1176,6 +1195,7 @@ const banned = async (req, res) => {
             ip: getClientIp(req),
         });
     }
+    emitAdminUpdate(req, 'user', { id, action: type });
     return res.status(200).json({
         message: 'Successful change',
         status: true,
@@ -1225,23 +1245,31 @@ const createBonus = async (req, res) => {
     let type = req.body.type;
 
 
-    if (!money || !auth) {
+    if (!money || (!auth && !req.adminSession)) {
         return res.status(200).json({
             message: 'Failed',
             status: false,
             timeStamp: timeNow,
         });
     }
-    const [user] = await connection.query('SELECT * FROM users WHERE token = ? ', [auth]);
-
-    if (user.length == 0) {
+    let userInfo = null;
+    if (auth) {
+        const [user] = await connection.query('SELECT * FROM users WHERE token = ? ', [auth]);
+        if (user && user.length > 0) userInfo = user[0];
+    }
+    if (!userInfo && req.adminSession) {
+        userInfo = {
+            phone: String(req.adminSession.adminId || req.adminSession.email || 'admin'),
+            level: 1,
+        };
+    }
+    if (!userInfo) {
         return res.status(200).json({
             message: 'Failed',
             status: false,
             timeStamp: timeNow,
         });
     }
-    let userInfo = user[0];
 
     if (type == 'all') {
         let select = req.body.select;
@@ -1317,6 +1345,15 @@ const createBonus = async (req, res) => {
         let id_redenvelops = randomString(16);
         let sql = `INSERT INTO redenvelopes SET id_redenvelope = ?, phone = ?, money = ?, used = ?, amount = ?, status = ?, time = ?`;
         await connection.query(sql, [id_redenvelops, userInfo.phone, money, 1, 1, 0, time]);
+        await logAdminAction({
+            actor: req.adminSession?.adminId || req.adminSession?.email || 'admin',
+            actorRole: req.adminSession?.role || 'admin',
+            action: 'giftcode_created',
+            target: id_redenvelops,
+            details: `Created gift code ${id_redenvelops} worth ₹${money}.`,
+            ip: getClientIp(req),
+        });
+        emitAdminUpdate(req, 'bonus', { id: id_redenvelops });
         return res.status(200).json({
             message: 'Successful change',
             status: true,
@@ -1372,6 +1409,7 @@ const settingbuff = async (req, res) => {
             details: `${buff_acc == '1' ? 'Credited' : 'Debited'} ₹${amount} on account ${id_user}.`,
             ip: getClientIp(req),
         });
+        emitAdminUpdate(req, 'balance', { id_user, action: buff_acc, amount });
         return res.status(200).json({
             message: 'Successful change',
             status: true,
@@ -2191,6 +2229,7 @@ const editResult = async (req, res) => {
         details: `Set 5D next result queue (${join}) to ${list}.`,
         ip: getClientIp(req),
     });
+    emitAdminUpdate(req, 'game', { game: join });
     return res.status(200).json({
         message: 'Editing is successful',
         status: true
@@ -2218,6 +2257,7 @@ const editResult2 = async (req, res) => {
         details: `Set K3 next result queue (${join}) to ${list}.`,
         ip: getClientIp(req),
     });
+    emitAdminUpdate(req, 'game', { game: join });
     return res.status(200).json({
         message: 'Editing is successful',
         status: true
@@ -2269,7 +2309,16 @@ const CreatedSalary = async (req, res) => {
         const insertSalaryQuery = 'INSERT INTO salary (phone, amount, type, time) VALUES (?, ?, ?, ?)';
         await connection.execute(insertSalaryQuery, [phone, amount, type, formattedTime]);
 
-        res.status(200).json({ message: 'Salary record created successfully' });
+        await logAdminAction({
+            actor: req.adminSession?.adminId || 'admin',
+            actorRole: req.adminSession?.role || 'super_admin',
+            action: 'salary_created',
+            target: phone,
+            details: `Created ${type || 'salary'} payout of ₹${amount} for ${phone}.`,
+            ip: getClientIp(req),
+        });
+        emitAdminUpdate(req, 'salary', { phone, amount });
+        res.status(200).json({ message: 'Salary record created successfully', status: true });
     } catch (error) {
         console.error(error);
         res.status(500).json({ error: 'Internal server error' });

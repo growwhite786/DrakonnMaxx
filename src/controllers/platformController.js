@@ -31,9 +31,14 @@ import {
 import {
   NOTIFICATION_CATEGORIES,
   getAdminCredentialStatus,
+  getAdminRecoveryInfo,
   claimFirstRunAdmin,
   verifyAdminLogin,
   updateAdminPassword,
+  requestAdminPasswordReset,
+  resetAdminPasswordWithOtp,
+  resetAdminPasswordWithRecoveryCode,
+  resetAdminPasswordWithGoogle,
   logAdminAction,
   listAuditLogs,
   getNotificationCategories,
@@ -55,6 +60,13 @@ import {
   addSupportReply,
   updateSupportTicketStatus,
 } from "../utils/platformStore.js";
+
+const emitAdminUpdate = (req, type, extra = {}) => {
+  try {
+    const io = req?.app?.get?.("io");
+    if (io) io.to("admin").emit("admin:update", { type, at: Date.now(), ...extra });
+  } catch {}
+};
 
 // Resolve current user key/role from existing `auth` cookie (non-destructive)
 const resolveCurrentUser = async (req) => {
@@ -89,6 +101,7 @@ export const adminLoginPage = async (req, res) => {
     needsSetup: !status.configured,
     adminId: status.adminId || getConfiguredAdminId(),
     passwordSource: status.source,
+    recoveryInfo: getAdminRecoveryInfo(),
     nextPath,
   });
 };
@@ -268,6 +281,129 @@ export const adminUpdatePassword = async (req, res) => {
   return res.status(200).json({ status: true, message: "Security settings updated." });
 };
 
+export const apiAdminRecoveryInfo = async (_req, res) => {
+  res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, private");
+  return res.status(200).json({ status: true, ...getAdminRecoveryInfo() });
+};
+
+export const apiAdminForgotRequest = async (req, res) => {
+  if (!verifySameOriginRequest(req)) {
+    return res.status(403).json({ status: false, message: "Invalid request origin." });
+  }
+  const ip = getClientIp(req);
+  const rate = checkLoginRateLimit(ip);
+  if (!rate.allowed) {
+    return res.status(429).json({ status: false, message: `Too many attempts. Retry in ${rate.retryAfterSec}s.` });
+  }
+  const result = await requestAdminPasswordReset({ adminId: req.body?.adminId });
+  if (!result.ok) {
+    recordFailedLogin(ip);
+    return res.status(result.status || 400).json({ status: false, message: result.message });
+  }
+  await logAdminAction({
+    actor: String(req.body?.adminId || "admin").slice(0, 64),
+    actorRole: "recovery",
+    action: "admin_password_reset_requested",
+    target: "admin_portal",
+    details: `One-time reset code dispatched to ${result.maskedEmail}.`,
+    ip,
+  });
+  return res.status(200).json({
+    status: true,
+    maskedEmail: result.maskedEmail,
+    expiresInSec: result.expiresInSec,
+    message: `Verification code sent to ${result.maskedEmail}.`,
+  });
+};
+
+const verifyGoogleIdTokenForRecovery = async (idToken) => {
+  const token = String(idToken || "").trim();
+  if (!token) return { ok: false, message: "Google verification token is missing." };
+  const cfg = readPublicFirebaseConfig();
+  if (!cfg?.apiKey) return { ok: false, message: "Google verification is unavailable on this server." };
+  try {
+    const resp = await fetch(
+      `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(cfg.apiKey)}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ idToken: token }),
+      },
+    );
+    if (!resp.ok) return { ok: false, message: "Google token verification failed." };
+    const data = await resp.json();
+    const user = data?.users?.[0];
+    const email = String(user?.email || "").trim().toLowerCase();
+    const verified = Boolean(user?.emailVerified);
+    if (!email || !verified) {
+      return { ok: false, message: "Your Google account email must be verified." };
+    }
+    if (!ALLOWED_ADMIN_EMAILS.has(email)) {
+      return { ok: false, message: "This Google account is not authorized to reset the admin password." };
+    }
+    return { ok: true, email };
+  } catch {
+    return { ok: false, message: "Unable to verify Google identity right now." };
+  }
+};
+
+export const apiAdminForgotReset = async (req, res) => {
+  if (!verifySameOriginRequest(req)) {
+    return res.status(403).json({ status: false, message: "Invalid request origin." });
+  }
+  const ip = getClientIp(req);
+  const rate = checkLoginRateLimit(ip);
+  if (!rate.allowed) {
+    return res.status(429).json({ status: false, message: `Too many attempts. Retry in ${rate.retryAfterSec}s.` });
+  }
+  const { method, adminId, otp, recoveryCode, googleIdToken, newPassword, confirmPassword } = req.body || {};
+  if (confirmPassword !== undefined && newPassword !== confirmPassword) {
+    return res.status(400).json({ status: false, message: "Passwords do not match." });
+  }
+  let result = { ok: false, message: "Unsupported recovery method." };
+  if (method === "otp") {
+    result = await resetAdminPasswordWithOtp({ adminId, otp, newPassword });
+  } else if (method === "recovery_code") {
+    result = await resetAdminPasswordWithRecoveryCode({ adminId, recoveryCode, newPassword });
+  } else if (method === "google") {
+    const gCheck = await verifyGoogleIdTokenForRecovery(googleIdToken);
+    if (!gCheck.ok) {
+      recordFailedLogin(ip);
+      return res.status(403).json({ status: false, message: gCheck.message });
+    }
+    result = await resetAdminPasswordWithGoogle({
+      adminId,
+      verifiedEmail: gCheck.email,
+      newPassword,
+    });
+  }
+  if (!result.ok) {
+    recordFailedLogin(ip);
+    await logAdminAction({
+      actor: String(adminId || "unknown").slice(0, 64),
+      actorRole: "recovery",
+      action: "admin_password_reset_failed",
+      target: "admin_portal",
+      details: `Reset failed via ${String(method || "unknown")}: ${result.message}`,
+      ip,
+    });
+    return res.status(400).json({ status: false, message: result.message });
+  }
+  clearLoginAttempts(ip);
+  await logAdminAction({
+    actor: String(adminId || getConfiguredAdminId()).slice(0, 64),
+    actorRole: "super_admin",
+    action: "admin_password_reset_success",
+    target: "admin_portal",
+    details: `Password reset completed via ${String(method || "unknown")}. All prior sessions revoked.`,
+    ip,
+  });
+  return res.status(200).json({
+    status: true,
+    message: "Password reset successfully. Please sign in with your new password.",
+  });
+};
+
 // ---------------- Admin Pages ----------------
 export const adminNotificationsPage = async (req, res) => {
   const categories = await getNotificationCategories();
@@ -389,6 +525,7 @@ export const apiAdminCreateNotification = async (req, res) => {
       details: `${created.status === "scheduled" ? "Scheduled" : "Sent"} "${created.title}" (${created.category}).`,
       ip: getClientIp(req),
     });
+    emitAdminUpdate(req, "notification", { id: created.id });
     return res.status(200).json({ status: true, notification: created });
   } catch (err) {
     return res.status(400).json({ status: false, message: err.message || "Could not create notification." });
@@ -472,6 +609,7 @@ export const apiAdminCreatePromotion = async (req, res) => {
       details: `Created promotion (${created.bonus_type}, ${created.status}).`,
       ip: getClientIp(req),
     });
+    emitAdminUpdate(req, "promotion", { id: created.id });
     return res.status(200).json({ status: true, promotion: created });
   } catch (err) {
     return res.status(400).json({ status: false, message: err.message || "Could not create promotion." });
@@ -493,6 +631,7 @@ export const apiAdminTogglePromotion = async (req, res) => {
     details: `Status set to ${updated.status}.`,
     ip: getClientIp(req),
   });
+  emitAdminUpdate(req, "promotion", { id: updated.id });
   return res.status(200).json({ status: true, promotion: updated });
 };
 
@@ -517,6 +656,7 @@ export const apiUserCreateTicket = async (req, res) => {
       priority: req.body?.priority,
       message: req.body?.message,
     });
+    emitAdminUpdate(req, "ticket", { id: ticket.id });
     return res.status(200).json({ status: true, ticket });
   } catch (err) {
     return res.status(400).json({ status: false, message: err.message || "Unable to create ticket." });
@@ -595,6 +735,7 @@ export const apiAdminReplyTicket = async (req, res) => {
       details: `Replied to "${result.ticket.subject}" (${result.ticket.status}).`,
       ip: getClientIp(req),
     });
+    emitAdminUpdate(req, "ticket", { id: result.ticket.id });
     return res.status(200).json({ status: true, ...result });
   } catch (err) {
     return res.status(400).json({ status: false, message: err.message || "Could not send reply." });
@@ -616,6 +757,7 @@ export const apiAdminTicketStatus = async (req, res) => {
     details: `Status updated to ${ticket.status}.`,
     ip: getClientIp(req),
   });
+  emitAdminUpdate(req, "ticket", { id: ticket.id });
   return res.status(200).json({ status: true, ticket });
 };
 
@@ -830,6 +972,7 @@ const __platformDir = path.dirname(fileURLToPath(import.meta.url));
 const FIREBASE_CONFIG_PATH = path.resolve(__platformDir, "..", "..", "firebase-applet-config.json");
 const ALLOWED_ADMIN_EMAILS = new Set([
   "bhoomibhardwaj835@gmail.com",
+  "bhoomiibhardwajj@gmail.com",
   "growwhite786@gmail.com",
 ]);
 

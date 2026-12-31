@@ -4,67 +4,86 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title><%= needsSetup ? 'Initialize Admin Portal' : 'Admin Sign In' %> | Drakon Maxx</title>
+  <title>Admin Sign In | Drakon Maxx</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
   <style>
     :root,
     html[data-admin-theme="light"] {
-      --bg: #f6f4ef;
-      --bg-grad:
-        radial-gradient(circle at 18% 12%, rgba(212, 166, 70, 0.22) 0%, transparent 44%),
-        radial-gradient(circle at 84% 88%, rgba(184, 132, 28, 0.14) 0%, transparent 48%),
-        linear-gradient(155deg, #fbfaf7 0%, #f4f1ea 55%, #f8f5ed 100%);
-      --gold: #b8841c;
-      --gold-bright: #8f6210;
-      --gold-dim: rgba(184, 132, 28, 0.12);
-      --gold-border: rgba(180, 128, 28, 0.34);
-      --card-bg: linear-gradient(160deg, rgba(255, 255, 255, 0.90) 0%, rgba(252, 249, 243, 0.88) 100%);
-      --card-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 22px 52px rgba(24, 24, 27, 0.09);
-      --border: rgba(24, 24, 27, 0.10);
-      --input-bg: #ffffff;
-      --input-border: rgba(24, 24, 27, 0.16);
-      --text: #18181b;
-      --text-secondary: #3f3f46;
-      --text-muted: #52525b;
-      --danger: #991b1b;
-      --danger-bg: rgba(220, 38, 38, 0.09);
-      --danger-border: rgba(220, 38, 38, 0.30);
-      --warn-bg: rgba(184, 132, 28, 0.10);
-      --warn-text: #7c540b;
-      --title-grad: linear-gradient(180deg, #9c6e14 0%, #b8841c 55%, #7c540b 100%);
-      --btn-bg: linear-gradient(135deg, #d8a63c 0%, #b37e16 100%);
-      --btn-text: #ffffff;
+      color-scheme: light;
+      --bg: #f4f6fb;
+      --bg-mesh:
+        radial-gradient(at 12% 14%, rgba(245, 190, 68, 0.30) 0px, transparent 44%),
+        radial-gradient(at 88% 10%, rgba(56, 189, 248, 0.28) 0px, transparent 46%),
+        radial-gradient(at 80% 88%, rgba(167, 139, 250, 0.25) 0px, transparent 48%),
+        radial-gradient(at 16% 88%, rgba(52, 211, 153, 0.22) 0px, transparent 46%),
+        linear-gradient(155deg, #fbfcff 0%, #f1f5fc 55%, #faf6ec 100%);
+      --gold: #c48a16;
+      --gold-bright: #956508;
+      --gold-soft: rgba(212, 154, 42, 0.14);
+      --gold-border: rgba(202, 146, 36, 0.38);
+      --card-bg: rgba(255, 255, 255, 0.78);
+      --card-strong: rgba(255, 255, 255, 0.92);
+      --card-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.96),
+        inset 0 -1px 0 rgba(202, 146, 36, 0.10),
+        0 26px 60px -18px rgba(30, 41, 72, 0.18),
+        0 4px 12px rgba(202, 146, 36, 0.08);
+      --border: rgba(20, 22, 31, 0.10);
+      --input-bg: rgba(255, 255, 255, 0.90);
+      --input-border: rgba(20, 22, 31, 0.14);
+      --text: #14161f;
+      --text-secondary: #374151;
+      --text-muted: #64748b;
+      --danger: #be123c;
+      --danger-bg: rgba(244, 63, 94, 0.10);
+      --danger-border: rgba(244, 63, 94, 0.30);
+      --success: #047857;
+      --success-bg: rgba(16, 185, 129, 0.12);
+      --success-border: rgba(16, 185, 129, 0.34);
+      --title-grad: linear-gradient(135deg, #8e5f08 0%, #c88e16 55%, #7c5206 100%);
+      --btn-bg: linear-gradient(135deg, #f3cb6c 0%, #d49a2a 54%, #b57b12 100%);
+      --btn-text: #1a1103;
+      --orb-opacity: 0.42;
     }
 
     html[data-admin-theme="dark"] {
-      --bg: #07080d;
-      --bg-grad:
-        radial-gradient(circle at 18% 12%, rgba(212, 166, 70, 0.18) 0%, transparent 42%),
-        radial-gradient(circle at 84% 88%, rgba(180, 126, 36, 0.13) 0%, transparent 46%),
-        radial-gradient(circle at 50% 50%, rgba(24, 30, 46, 0.55) 0%, transparent 70%),
-        linear-gradient(155deg, #05060a 0%, #0b0e16 52%, #09070b 100%);
-      --gold: #d4a646;
-      --gold-bright: #f4d382;
-      --gold-dim: rgba(212, 166, 70, 0.14);
-      --gold-border: rgba(212, 166, 70, 0.34);
-      --card-bg: linear-gradient(160deg, rgba(20, 25, 38, 0.78) 0%, rgba(10, 13, 21, 0.86) 100%);
-      --card-shadow: inset 0 1px 0 rgba(244, 211, 130, 0.22), 0 28px 72px rgba(0, 0, 0, 0.62), 0 0 48px rgba(212, 166, 70, 0.08);
-      --border: rgba(255, 255, 255, 0.09);
-      --input-bg: rgba(5, 7, 12, 0.65);
-      --input-border: rgba(255, 255, 255, 0.12);
+      color-scheme: dark;
+      --bg: #080b14;
+      --bg-mesh:
+        radial-gradient(at 12% 14%, rgba(232, 179, 68, 0.22) 0px, transparent 44%),
+        radial-gradient(at 88% 10%, rgba(56, 189, 248, 0.19) 0px, transparent 46%),
+        radial-gradient(at 80% 88%, rgba(167, 139, 250, 0.19) 0px, transparent 48%),
+        radial-gradient(at 16% 88%, rgba(52, 211, 153, 0.14) 0px, transparent 46%),
+        linear-gradient(155deg, #05070e 0%, #0d1220 55%, #090812 100%);
+      --gold: #e5b342;
+      --gold-bright: #f7dc92;
+      --gold-soft: rgba(229, 179, 66, 0.15);
+      --gold-border: rgba(232, 184, 78, 0.38);
+      --card-bg: rgba(18, 24, 40, 0.72);
+      --card-strong: rgba(22, 30, 48, 0.94);
+      --card-shadow:
+        inset 0 1px 0 rgba(255, 244, 214, 0.20),
+        inset 0 -1px 0 rgba(0, 0, 0, 0.30),
+        0 30px 76px -18px rgba(0, 0, 0, 0.72),
+        0 0 46px rgba(212, 166, 70, 0.10);
+      --border: rgba(255, 255, 255, 0.10);
+      --input-bg: rgba(7, 10, 18, 0.74);
+      --input-border: rgba(255, 255, 255, 0.13);
       --text: #f5f3ee;
       --text-secondary: #cbd5e1;
       --text-muted: #94a3b8;
-      --danger: #fca5a5;
-      --danger-bg: rgba(127, 29, 29, 0.28);
-      --danger-border: rgba(248, 113, 113, 0.36);
-      --warn-bg: rgba(212, 166, 70, 0.10);
-      --warn-text: #f6e3b0;
-      --title-grad: linear-gradient(180deg, #fff6dc 0%, #e7be62 55%, #b88424 100%);
-      --btn-bg: linear-gradient(135deg, #f1cd77 0%, #c9942c 100%);
-      --btn-text: #151006;
+      --danger: #fda4af;
+      --danger-bg: rgba(244, 63, 94, 0.16);
+      --danger-border: rgba(251, 113, 133, 0.36);
+      --success: #6ee7b7;
+      --success-bg: rgba(52, 211, 153, 0.14);
+      --success-border: rgba(52, 211, 153, 0.34);
+      --title-grad: linear-gradient(135deg, #fff6dc 0%, #f0c96a 55%, #c89124 100%);
+      --btn-bg: linear-gradient(135deg, #fbe29c 0%, #e0ab3c 54%, #b9821a 100%);
+      --btn-text: #161004;
+      --orb-opacity: 0.26;
     }
 
     * { box-sizing: border-box; }
@@ -73,7 +92,7 @@
       margin: 0;
       min-height: 100%;
       background-color: var(--bg);
-      background-image: var(--bg-grad);
+      background-image: var(--bg-mesh);
       background-attachment: fixed;
       color: var(--text);
       font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
@@ -82,6 +101,30 @@
       justify-content: center;
       padding: 28px 16px;
       -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    .aurora {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 0;
+    }
+    .orb {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(74px);
+      opacity: var(--orb-opacity);
+      animation: floatOrb 16s ease-in-out infinite alternate;
+    }
+    .orb-1 { width: 340px; height: 340px; top: -90px; left: 8%; background: #f5c351; }
+    .orb-2 { width: 300px; height: 300px; top: 10%; right: 6%; background: #38bdf8; animation-delay: -5s; }
+    .orb-3 { width: 320px; height: 320px; bottom: -100px; right: 16%; background: #a78bfa; animation-delay: -10s; }
+    .orb-4 { width: 260px; height: 260px; bottom: 4%; left: 10%; background: #34d399; animation-delay: -3s; }
+    @keyframes floatOrb {
+      from { transform: translate3d(0, 0, 0) scale(1); }
+      to { transform: translate3d(26px, -20px, 0) scale(1.06); }
     }
 
     .login-theme-btn {
@@ -92,30 +135,31 @@
       display: inline-flex;
       align-items: center;
       gap: 7px;
-      padding: 8px 13px;
-      border-radius: 10px;
+      padding: 9px 14px;
+      border-radius: 12px;
       border: 1px solid var(--gold-border);
       background: var(--card-bg);
-      color: var(--text-secondary);
+      color: var(--gold-bright);
       font-family: inherit;
       font-size: 12.5px;
-      font-weight: 600;
+      font-weight: 700;
       cursor: pointer;
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
-      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
-      transition: all 0.15s ease;
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      box-shadow: var(--card-shadow);
+      transition: transform 0.15s ease, border-color 0.15s ease;
     }
-
-    .login-theme-btn:hover {
-      color: var(--gold-bright);
-      border-color: var(--gold);
-    }
+    .login-theme-btn:hover { transform: translateY(-1px); border-color: var(--gold); }
 
     .auth-shell {
-      width: min(432px, 100%);
+      width: min(444px, 100%);
       position: relative;
       z-index: 1;
+      animation: shellIn 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    @keyframes shellIn {
+      from { opacity: 0; transform: translateY(14px); }
+      to { opacity: 1; transform: translateY(0); }
     }
 
     .auth-brand {
@@ -123,36 +167,43 @@
       align-items: center;
       justify-content: center;
       gap: 14px;
-      margin-bottom: 24px;
+      margin-bottom: 22px;
     }
-
-    .auth-logo {
+    .auth-logo-wrap {
       width: 62px;
-      height: 46px;
+      height: 52px;
+      border-radius: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--card-strong);
+      border: 1px solid var(--gold-border);
+      box-shadow: var(--card-shadow);
+    }
+    .auth-logo {
+      width: 48px;
+      height: 36px;
       object-fit: contain;
       display: block;
-      filter: drop-shadow(0 6px 18px rgba(212, 166, 70, 0.34));
     }
-
     .auth-brand-title {
       display: block;
       font-family: 'Plus Jakarta Sans', sans-serif;
-      font-size: 22px;
+      font-size: 24px;
       font-weight: 800;
-      letter-spacing: -0.02em;
+      letter-spacing: -0.025em;
       background: var(--title-grad);
       -webkit-background-clip: text;
       background-clip: text;
       color: transparent;
       line-height: 1.1;
     }
-
     .auth-brand-sub {
       display: block;
       margin-top: 3px;
       font-size: 11px;
-      font-weight: 600;
-      letter-spacing: 0.14em;
+      font-weight: 700;
+      letter-spacing: 0.16em;
       text-transform: uppercase;
       color: var(--text-muted);
     }
@@ -160,123 +211,106 @@
     .auth-card {
       position: relative;
       background: var(--card-bg);
-      backdrop-filter: blur(22px) saturate(145%);
-      -webkit-backdrop-filter: blur(22px) saturate(145%);
+      backdrop-filter: blur(26px) saturate(165%);
+      -webkit-backdrop-filter: blur(26px) saturate(165%);
       border: 1px solid var(--gold-border);
-      border-radius: 20px;
+      border-radius: 24px;
       padding: 32px 28px;
       box-shadow: var(--card-shadow);
+      overflow: hidden;
+    }
+    .auth-card::before {
+      content: "";
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 3px;
+      background: linear-gradient(90deg, #f5cb62, #38bdf8, #a78bfa, #34d399);
+      opacity: 0.9;
     }
 
     .auth-heading {
-      margin: 0 0 8px;
+      margin: 0 0 6px;
       font-family: 'Plus Jakarta Sans', sans-serif;
       font-size: 22px;
-      font-weight: 700;
+      font-weight: 800;
       letter-spacing: -0.02em;
       color: var(--text);
     }
-
     .auth-desc {
-      margin: 0 0 22px;
+      margin: 0 0 20px;
       font-size: 13.5px;
       line-height: 1.55;
       color: var(--text-muted);
     }
 
-    .auth-meta {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      margin-bottom: 18px;
-      padding-bottom: 14px;
-      border-bottom: 1px solid var(--border);
-      font-size: 12px;
-      color: var(--text-secondary);
-      font-family: 'JetBrains Mono', monospace;
-    }
-
-    .auth-meta-dot {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: var(--gold-bright);
-      box-shadow: 0 0 10px rgba(244, 211, 130, 0.7);
-      flex-shrink: 0;
-    }
-
-    .auth-notice {
-      padding: 12px 14px;
-      border-radius: 11px;
-      border: 1px solid rgba(212, 166, 70, 0.34);
-      background: var(--warn-bg);
-      font-size: 12.5px;
-      color: var(--warn-text);
-      margin-bottom: 18px;
-      line-height: 1.5;
-    }
-
-    .auth-error {
+    .auth-alert {
       padding: 11px 13px;
-      border-radius: 11px;
-      border: 1px solid var(--danger-border);
-      background: var(--danger-bg);
+      border-radius: 12px;
       font-size: 12.5px;
-      color: var(--danger);
       margin-bottom: 16px;
       line-height: 1.45;
+      font-weight: 500;
     }
-
-    .auth-error[hidden] { display: none; }
+    .auth-alert-error {
+      border: 1px solid var(--danger-border);
+      background: var(--danger-bg);
+      color: var(--danger);
+    }
+    .auth-alert-success {
+      border: 1px solid var(--success-border);
+      background: var(--success-bg);
+      color: var(--success);
+    }
+    .auth-alert[hidden] { display: none; }
 
     .field { margin-bottom: 16px; }
-
+    .field-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 6px;
+    }
     label {
       display: block;
-      font-size: 12px;
+      font-size: 12.5px;
       font-weight: 600;
       color: var(--text-secondary);
       margin-bottom: 6px;
-      letter-spacing: 0.01em;
     }
+    .field-row label { margin-bottom: 0; }
 
-    .input-wrap {
-      position: relative;
-      display: flex;
-      align-items: center;
+    .forgot-link {
+      background: transparent;
+      border: 0;
+      padding: 0;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--gold-bright);
+      cursor: pointer;
     }
+    .forgot-link:hover { text-decoration: underline; }
+
+    .input-wrap { position: relative; display: flex; align-items: center; }
 
     input {
       width: 100%;
       padding: 12px 14px;
-      border-radius: 11px;
+      border-radius: 12px;
       border: 1px solid var(--input-border);
       background: var(--input-bg);
       color: var(--text);
       font-family: inherit;
       font-size: 14px;
       outline: none;
-      transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
+      transition: border-color 0.16s ease, box-shadow 0.16s ease;
     }
-
-    input.mono {
-      font-family: 'JetBrains Mono', monospace;
-      letter-spacing: 0.04em;
-    }
-
-    input::placeholder { color: rgba(113, 113, 122, 0.65); }
-
+    input.mono { font-family: 'JetBrains Mono', monospace; letter-spacing: 0.04em; }
     input:focus {
-      background: var(--input-bg);
       border-color: var(--gold);
-      box-shadow: 0 0 0 3px rgba(184, 132, 28, 0.20);
+      box-shadow: 0 0 0 3px var(--gold-soft);
     }
-
-    input[readonly] {
-      color: var(--gold-bright);
-      background: var(--gold-dim);
-      border-color: var(--gold-border);
-    }
+    .has-toggle { padding-right: 64px; }
 
     .toggle-pw {
       position: absolute;
@@ -286,62 +320,50 @@
       color: var(--text-muted);
       font-family: inherit;
       font-size: 11.5px;
-      font-weight: 600;
+      font-weight: 700;
       padding: 4px 8px;
-      border-radius: 6px;
+      border-radius: 7px;
       cursor: pointer;
-      transition: color 0.15s ease;
     }
-
     .toggle-pw:hover { color: var(--gold-bright); }
-
-    .has-toggle { padding-right: 64px; }
 
     .submit-btn {
       width: 100%;
-      margin-top: 8px;
+      margin-top: 6px;
       padding: 13px 18px;
-      border-radius: 12px;
-      border: 1px solid var(--gold-border);
+      border-radius: 13px;
+      border: 1px solid rgba(255, 244, 204, 0.6);
       background: var(--btn-bg);
       color: var(--btn-text);
       font-family: 'Plus Jakarta Sans', sans-serif;
       font-size: 14px;
-      font-weight: 700;
-      letter-spacing: 0.01em;
+      font-weight: 800;
       cursor: pointer;
-      box-shadow: 0 10px 26px rgba(184, 132, 28, 0.24);
-      transition: transform 0.14s ease, filter 0.14s ease, box-shadow 0.14s ease;
+      box-shadow: 0 12px 28px -8px rgba(196, 138, 22, 0.44), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+      transition: transform 0.15s ease, filter 0.15s ease;
     }
-
-    .submit-btn:hover {
-      transform: translateY(-1px);
-      filter: brightness(1.05);
-      box-shadow:
-        inset 0 1px 0 rgba(255, 250, 230, 0.65),
-        0 14px 34px rgba(212, 166, 70, 0.34);
-    }
-
+    .submit-btn:hover { transform: translateY(-1px); filter: brightness(1.04); }
     .submit-btn:active { transform: translateY(0); }
     .submit-btn:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
 
-    .auth-foot {
-      margin-top: 20px;
-      text-align: center;
-      font-size: 12.5px;
-      color: var(--text-muted);
+    .secondary-btn {
+      width: 100%;
+      padding: 11px 16px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--card-strong);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: border-color 0.15s ease, transform 0.15s ease;
     }
-
-    .auth-foot a {
-      color: var(--gold-bright);
-      text-decoration: none;
-      font-weight: 600;
-    }
-
-    .auth-foot a:hover { text-decoration: underline; }
+    .secondary-btn:hover { border-color: var(--gold-border); transform: translateY(-1px); }
+    .secondary-btn:disabled { opacity: 0.6; cursor: not-allowed; }
 
     .auth-note {
-      margin-top: 18px;
+      margin: 18px 0 0;
       padding-top: 14px;
       border-top: 1px solid var(--border);
       font-size: 11.5px;
@@ -349,13 +371,111 @@
       text-align: center;
       line-height: 1.5;
     }
+    .auth-foot {
+      margin-top: 18px;
+      text-align: center;
+      font-size: 12.5px;
+      color: var(--text-muted);
+    }
+    .auth-foot a {
+      color: var(--gold-bright);
+      text-decoration: none;
+      font-weight: 700;
+    }
+    .auth-foot a:hover { text-decoration: underline; }
+
+    /* Forgot Password Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      background: rgba(15, 23, 42, 0.50);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+    .modal-backdrop[hidden] { display: none; }
+    .modal-box {
+      width: min(460px, 100%);
+      border-radius: 22px;
+      background: var(--card-strong);
+      border: 1px solid var(--gold-border);
+      box-shadow: var(--card-shadow);
+      padding: 26px;
+      max-height: 92vh;
+      overflow-y: auto;
+      animation: shellIn 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+    .modal-title {
+      margin: 0;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 18px;
+      font-weight: 800;
+      color: var(--text);
+    }
+    .modal-close {
+      border: 1px solid var(--border);
+      background: var(--card-bg);
+      color: var(--text-muted);
+      border-radius: 9px;
+      width: 30px;
+      height: 30px;
+      cursor: pointer;
+      font-size: 16px;
+      line-height: 1;
+    }
+    .modal-close:hover { color: var(--danger); border-color: var(--danger-border); }
+
+    .tab-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin-bottom: 16px;
+      padding: 4px;
+      border-radius: 12px;
+      background: var(--gold-soft);
+      border: 1px solid var(--gold-border);
+    }
+    .tab-btn {
+      padding: 8px 6px;
+      border-radius: 9px;
+      border: 0;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+    .tab-btn.is-active {
+      background: var(--btn-bg);
+      color: var(--btn-text);
+      box-shadow: 0 4px 12px rgba(196, 138, 22, 0.28);
+    }
+    .tab-panel[hidden] { display: none; }
+    .hint-text {
+      margin: 0 0 12px;
+      font-size: 12.5px;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
 
     @media (max-width: 480px) {
       .auth-card { padding: 26px 20px; }
+      .tab-row { grid-template-columns: 1fr; }
     }
-
     @media (prefers-reduced-motion: reduce) {
-      * { transition: none !important; }
+      *, *::before, *::after { animation: none !important; transition: none !important; }
     }
   </style>
 </head>
@@ -371,12 +491,24 @@
       }
     })();
   </script>
+
+  <div class="aurora" aria-hidden="true">
+    <span class="orb orb-1"></span>
+    <span class="orb orb-2"></span>
+    <span class="orb orb-3"></span>
+    <span class="orb orb-4"></span>
+  </div>
+
   <button type="button" class="login-theme-btn" id="loginThemeToggle" aria-label="Switch theme">
+    <span id="loginThemeIcon" aria-hidden="true">&#9790;</span>
     <span id="loginThemeText">Dark mode</span>
   </button>
+
   <main class="auth-shell">
     <div class="auth-brand">
-      <img src="/images/drakon-max-logo.png" alt="Drakon Maxx" class="auth-logo">
+      <div class="auth-logo-wrap">
+        <img src="/images/drakon-max-logo.png" alt="Drakon Maxx" class="auth-logo">
+      </div>
       <div>
         <span class="auth-brand-title">Drakon Maxx</span>
         <span class="auth-brand-sub">Admin Portal</span>
@@ -384,66 +516,36 @@
     </div>
 
     <section class="auth-card" aria-label="Administrator authentication">
-      <h1 class="auth-heading"><%= needsSetup ? 'Initialize Super Admin' : 'Administrator Sign In' %></h1>
+      <h1 class="auth-heading">Administrator Sign In</h1>
       <p class="auth-desc">
-        <% if (needsSetup) { %>
-          Set the initial password for the authorized Super Admin account. Once configured, public setup is permanently locked.
-        <% } else { %>
-          Restricted executive console. Sign in with the authorized Admin ID and server-verified password.
-        <% } %>
+        Dedicated executive console for managing users, deposits, withdrawals, games, and platform security.
       </p>
 
-      <div class="auth-meta">
-        <span class="auth-meta-dot" aria-hidden="true"></span>
-        <span>Single-Account Access · Role: super_admin</span>
-      </div>
+      <div class="auth-alert auth-alert-error" id="authError" hidden role="alert"></div>
+      <div class="auth-alert auth-alert-success" id="authSuccess" hidden role="status"></div>
 
-      <% if (needsSetup) { %>
-        <div class="auth-notice">
-          First-run setup: create a strong password (8+ characters) for Admin ID <strong><%= adminId %></strong>, or set the <code>ADMIN_PASSWORD</code> secret in your server environment.
-        </div>
-      <% } %>
-
-      <div class="auth-error" id="authError" hidden role="alert"></div>
-
-      <form id="adminAuthForm" data-mode="<%= needsSetup ? 'setup' : 'login' %>" data-next="<%= nextPath || '/admin' %>" autocomplete="off">
-        <% if (needsSetup) { %>
-          <div class="field">
-            <label for="displayName">Display name</label>
-            <input id="displayName" name="displayName" type="text" value="Drakon Super Admin" placeholder="Drakon Super Admin" autocomplete="name" required>
-          </div>
-        <% } %>
-
+      <form id="adminAuthForm" data-next="<%= nextPath || '/admin' %>" autocomplete="off">
         <div class="field">
           <label for="adminId">Admin ID</label>
-          <input id="adminId" name="adminId" type="text" inputmode="numeric" class="mono" placeholder="Enter Admin ID" value="<%= needsSetup ? adminId : '' %>" <%= needsSetup ? 'readonly' : '' %> autocomplete="username" required>
+          <input id="adminId" name="adminId" type="text" inputmode="numeric" class="mono" placeholder="Enter your Admin ID" autocomplete="username" required>
         </div>
 
         <div class="field">
-          <label for="password"><%= needsSetup ? 'Create password' : 'Password' %></label>
+          <div class="field-row">
+            <label for="password">Password</label>
+            <button type="button" class="forgot-link" id="openForgotBtn">Forgot password?</button>
+          </div>
           <div class="input-wrap">
-            <input id="password" name="password" type="password" class="has-toggle" placeholder="<%= needsSetup ? 'Minimum 8 characters' : 'Enter administrator password' %>" autocomplete="<%= needsSetup ? 'new-password' : 'current-password' %>" minlength="<%= needsSetup ? 8 : 1 %>" required>
+            <input id="password" name="password" type="password" class="has-toggle" placeholder="Enter administrator password" autocomplete="current-password" required>
             <button type="button" class="toggle-pw" data-target="password" aria-label="Show password">Show</button>
           </div>
         </div>
 
-        <% if (needsSetup) { %>
-          <div class="field">
-            <label for="confirmPassword">Confirm password</label>
-            <div class="input-wrap">
-              <input id="confirmPassword" name="confirmPassword" type="password" class="has-toggle" placeholder="Re-enter password" autocomplete="new-password" minlength="8" required>
-              <button type="button" class="toggle-pw" data-target="confirmPassword" aria-label="Show confirm password">Show</button>
-            </div>
-          </div>
-        <% } %>
-
-        <button type="submit" class="submit-btn" id="submitBtn">
-          <%= needsSetup ? 'Initialize & Enter Admin Portal' : 'Sign In to Admin Portal' %>
-        </button>
+        <button type="submit" class="submit-btn" id="submitBtn">Sign In to Admin Portal</button>
       </form>
 
       <p class="auth-note">
-        Protected by rate limiting, encrypted HMAC sessions, and strict Admin ID verification. Public registration is disabled.
+        Protected with salted scrypt hashing, HMAC-signed persistent sessions, rate limiting, and audit logging.
       </p>
     </section>
 
@@ -452,83 +554,138 @@
     </div>
   </main>
 
+  <!-- Secure Forgot Password Modal -->
+  <div class="modal-backdrop" id="forgotModal" hidden role="dialog" aria-modal="true" aria-labelledby="forgotTitle">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h2 class="modal-title" id="forgotTitle">Reset Admin Password</h2>
+        <button type="button" class="modal-close" id="closeForgotBtn" aria-label="Close">&times;</button>
+      </div>
+
+      <div class="auth-alert auth-alert-error" id="forgotError" hidden role="alert"></div>
+      <div class="auth-alert auth-alert-success" id="forgotSuccess" hidden role="status"></div>
+
+      <div class="field">
+        <label for="resetAdminId">Authorized Admin ID</label>
+        <input id="resetAdminId" type="text" inputmode="numeric" class="mono" placeholder="Enter Admin ID" value="<%= adminId || '' %>">
+      </div>
+
+      <div class="tab-row" role="tablist">
+        <button type="button" class="tab-btn is-active" data-tab="google" role="tab">Google Verify</button>
+        <button type="button" class="tab-btn" data-tab="otp" role="tab">Email OTP</button>
+        <button type="button" class="tab-btn" data-tab="recovery" role="tab">Recovery Code</button>
+      </div>
+
+      <!-- Google Admin Verification Tab -->
+      <div class="tab-panel" id="tab-google">
+        <p class="hint-text">Verify ownership with your authorized administrator Google account to set a new password immediately.</p>
+        <button type="button" class="secondary-btn" id="googleVerifyBtn" style="margin-bottom:12px;">Verify with Google Account</button>
+        <div id="googleVerifiedNote" class="auth-alert auth-alert-success" hidden></div>
+        <div class="field">
+          <label for="googleNewPw">New password (8+ characters)</label>
+          <input id="googleNewPw" type="password" placeholder="Enter new strong password" minlength="8" autocomplete="new-password">
+        </div>
+        <div class="field">
+          <label for="googleConfirmPw">Confirm new password</label>
+          <input id="googleConfirmPw" type="password" placeholder="Re-enter new password" minlength="8" autocomplete="new-password">
+        </div>
+        <button type="button" class="submit-btn" id="googleResetSubmit">Reset Password</button>
+      </div>
+
+      <!-- Email OTP Tab -->
+      <div class="tab-panel" id="tab-otp" hidden>
+        <p class="hint-text">Send a 6-digit verification code to <strong id="maskedEmailHint"><%= (typeof recoveryInfo !== 'undefined' && recoveryInfo && recoveryInfo.maskedEmail) ? recoveryInfo.maskedEmail : 'your configured admin email' %></strong>.</p>
+        <button type="button" class="secondary-btn" id="sendOtpBtn" style="margin-bottom:12px;">Send Verification Code</button>
+        <div class="field">
+          <label for="otpCode">6-digit code</label>
+          <input id="otpCode" type="text" inputmode="numeric" maxlength="6" class="mono" placeholder="000000">
+        </div>
+        <div class="field">
+          <label for="otpNewPw">New password (8+ characters)</label>
+          <input id="otpNewPw" type="password" placeholder="Enter new strong password" minlength="8" autocomplete="new-password">
+        </div>
+        <div class="field">
+          <label for="otpConfirmPw">Confirm new password</label>
+          <input id="otpConfirmPw" type="password" placeholder="Re-enter new password" minlength="8" autocomplete="new-password">
+        </div>
+        <button type="button" class="submit-btn" id="otpResetSubmit">Verify Code &amp; Reset</button>
+      </div>
+
+      <!-- Server Recovery Code Tab -->
+      <div class="tab-panel" id="tab-recovery" hidden>
+        <p class="hint-text">Enter the server <code>ADMIN_RECOVERY_CODE</code> secret configured in your deployment environment.</p>
+        <div class="field">
+          <label for="recoveryCodeInput">Recovery code</label>
+          <input id="recoveryCodeInput" type="password" class="mono" placeholder="Enter recovery code">
+        </div>
+        <div class="field">
+          <label for="recNewPw">New password (8+ characters)</label>
+          <input id="recNewPw" type="password" placeholder="Enter new strong password" minlength="8" autocomplete="new-password">
+        </div>
+        <div class="field">
+          <label for="recConfirmPw">Confirm new password</label>
+          <input id="recConfirmPw" type="password" placeholder="Re-enter new password" minlength="8" autocomplete="new-password">
+        </div>
+        <button type="button" class="submit-btn" id="recoveryResetSubmit">Reset with Recovery Code</button>
+      </div>
+    </div>
+  </div>
+
   <script>
     (function () {
-      var loginThemeBtn = document.getElementById('loginThemeToggle');
-      var loginThemeText = document.getElementById('loginThemeText');
-      function syncLoginTheme(theme) {
+      var themeBtn = document.getElementById('loginThemeToggle');
+      var themeText = document.getElementById('loginThemeText');
+      var themeIcon = document.getElementById('loginThemeIcon');
+      function syncTheme(theme) {
         var isDark = theme === 'dark';
         document.documentElement.setAttribute('data-admin-theme', isDark ? 'dark' : 'light');
-        if (loginThemeText) loginThemeText.textContent = isDark ? 'Light mode' : 'Dark mode';
+        if (themeText) themeText.textContent = isDark ? 'Light mode' : 'Dark mode';
+        if (themeIcon) themeIcon.innerHTML = isDark ? '&#9728;' : '&#9790;';
       }
       try {
-        syncLoginTheme(localStorage.getItem('drakon_admin_theme') === 'dark' ? 'dark' : 'light');
-      } catch (e) {
-        syncLoginTheme('light');
-      }
-      if (loginThemeBtn) {
-        loginThemeBtn.addEventListener('click', function () {
-          var active = document.documentElement.getAttribute('data-admin-theme') === 'dark' ? 'dark' : 'light';
-          var next = active === 'dark' ? 'light' : 'dark';
-          try { localStorage.setItem('drakon_admin_theme', next); } catch (e) {}
-          syncLoginTheme(next);
-        });
-      }
+        syncTheme(localStorage.getItem('drakon_admin_theme') === 'dark' ? 'dark' : 'light');
+      } catch (e) { syncTheme('light'); }
+      themeBtn.addEventListener('click', function () {
+        var next = document.documentElement.getAttribute('data-admin-theme') === 'dark' ? 'light' : 'dark';
+        try { localStorage.setItem('drakon_admin_theme', next); } catch (e) {}
+        syncTheme(next);
+      });
 
       document.querySelectorAll('.toggle-pw').forEach(function (btn) {
         btn.addEventListener('click', function () {
-          var targetId = btn.getAttribute('data-target');
-          var input = document.getElementById(targetId);
+          var input = document.getElementById(btn.getAttribute('data-target'));
           if (!input) return;
           var showing = input.type === 'text';
           input.type = showing ? 'password' : 'text';
           btn.textContent = showing ? 'Show' : 'Hide';
-          btn.setAttribute('aria-label', showing ? 'Show password' : 'Hide password');
         });
       });
 
       var form = document.getElementById('adminAuthForm');
       var errEl = document.getElementById('authError');
-      var btn = document.getElementById('submitBtn');
-      var mode = form.getAttribute('data-mode');
+      var okEl = document.getElementById('authSuccess');
+      var submitBtn = document.getElementById('submitBtn');
       var nextPath = form.getAttribute('data-next') || '/admin';
 
-      function showError(msg) {
-        errEl.textContent = msg || 'Unable to sign in.';
-        errEl.hidden = false;
+      function showAuthMsg(type, msg) {
+        errEl.hidden = type !== 'error';
+        okEl.hidden = type !== 'success';
+        if (type === 'error') errEl.textContent = msg;
+        if (type === 'success') okEl.textContent = msg;
       }
 
       form.addEventListener('submit', async function (e) {
         e.preventDefault();
         errEl.hidden = true;
+        okEl.hidden = true;
         var adminId = document.getElementById('adminId').value.trim();
         var password = document.getElementById('password').value;
-        var payload = { adminId: adminId, password: password, next: nextPath };
-        var endpoint = '/api/admin/auth/login';
+        if (!adminId || !password) return showAuthMsg('error', 'Admin ID and password are required.');
 
-        if (!adminId || !password) {
-          return showError('Admin ID and password are required.');
-        }
-
-        if (mode === 'setup') {
-          var confirmPassword = document.getElementById('confirmPassword').value;
-          if (password.length < 8) {
-            return showError('Password must be at least 8 characters.');
-          }
-          if (password !== confirmPassword) {
-            return showError('Passwords do not match.');
-          }
-          payload.displayName = document.getElementById('displayName').value.trim();
-          payload.confirmPassword = confirmPassword;
-          endpoint = '/api/admin/auth/setup';
-        }
-
-        btn.disabled = true;
-        var prevText = btn.textContent;
-        btn.textContent = mode === 'setup' ? 'Initializing…' : 'Verifying…';
-
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Verifying…';
         try {
-          var res = await fetch(endpoint, {
+          var res = await fetch('/api/admin/auth/login', {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
@@ -536,21 +693,164 @@
               'X-Requested-With': 'XMLHttpRequest',
             },
             credentials: 'same-origin',
-            body: JSON.stringify(payload),
+            body: JSON.stringify({ adminId: adminId, password: password, next: nextPath }),
           });
           var data = await res.json().catch(function () { return {}; });
           if (!res.ok || data.status !== true) {
-            showError(data.message || 'Authentication failed.');
-            btn.disabled = false;
-            btn.textContent = prevText;
+            showAuthMsg('error', data.message || 'Invalid Admin ID or password.');
+            submitBtn.disabled = false;
+            submitBtn.textContent = 'Sign In to Admin Portal';
             return;
           }
           window.location.href = data.redirect || '/admin';
         } catch (err) {
-          showError('Network error. Please try again.');
-          btn.disabled = false;
-          btn.textContent = prevText;
+          showAuthMsg('error', 'Network error. Please try again.');
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'Sign In to Admin Portal';
         }
+      });
+
+      // Forgot Password Modal
+      var modal = document.getElementById('forgotModal');
+      var fErr = document.getElementById('forgotError');
+      var fOk = document.getElementById('forgotSuccess');
+      var googleIdToken = '';
+
+      function showForgotMsg(type, msg) {
+        fErr.hidden = type !== 'error';
+        fOk.hidden = type !== 'success';
+        if (type === 'error') fErr.textContent = msg;
+        if (type === 'success') fOk.textContent = msg;
+      }
+
+      document.getElementById('openForgotBtn').addEventListener('click', function () {
+        fErr.hidden = true;
+        fOk.hidden = true;
+        var currentId = document.getElementById('adminId').value.trim();
+        if (currentId) document.getElementById('resetAdminId').value = currentId;
+        modal.hidden = false;
+        fetch('/api/admin/auth/recovery-info', { cache: 'no-store' })
+          .then(function (r) { return r.json(); })
+          .then(function (info) {
+            if (info && info.maskedEmail) {
+              document.getElementById('maskedEmailHint').textContent = info.maskedEmail;
+            }
+          }).catch(function () {});
+      });
+      document.getElementById('closeForgotBtn').addEventListener('click', function () { modal.hidden = true; });
+      modal.addEventListener('click', function (e) { if (e.target === modal) modal.hidden = true; });
+
+      document.querySelectorAll('.tab-btn').forEach(function (tab) {
+        tab.addEventListener('click', function () {
+          var target = tab.getAttribute('data-tab');
+          document.querySelectorAll('.tab-btn').forEach(function (b) { b.classList.toggle('is-active', b === tab); });
+          document.querySelectorAll('.tab-panel').forEach(function (p) { p.hidden = p.id !== 'tab-' + target; });
+          fErr.hidden = true;
+          fOk.hidden = true;
+        });
+      });
+
+      document.getElementById('sendOtpBtn').addEventListener('click', async function () {
+        var btn = this;
+        var adminId = document.getElementById('resetAdminId').value.trim();
+        btn.disabled = true;
+        fErr.hidden = true;
+        fOk.hidden = true;
+        try {
+          var res = await fetch('/api/admin/auth/forgot/request', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+            body: JSON.stringify({ adminId: adminId }),
+          });
+          var data = await res.json().catch(function () { return {}; });
+          if (!res.ok || !data.status) showForgotMsg('error', data.message || 'Could not send reset code.');
+          else showForgotMsg('success', data.message || 'Verification code sent.');
+        } catch (err) {
+          showForgotMsg('error', 'Network error sending verification code.');
+        } finally {
+          btn.disabled = false;
+        }
+      });
+
+      async function submitReset(payload, btn) {
+        btn.disabled = true;
+        fErr.hidden = true;
+        fOk.hidden = true;
+        try {
+          var res = await fetch('/api/admin/auth/forgot/reset', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+            body: JSON.stringify(payload),
+          });
+          var data = await res.json().catch(function () { return {}; });
+          if (!res.ok || !data.status) {
+            showForgotMsg('error', data.message || 'Password reset failed.');
+          } else {
+            modal.hidden = true;
+            showAuthMsg('success', data.message || 'Password reset! Sign in with your new password.');
+            document.getElementById('password').value = '';
+          }
+        } catch (err) {
+          showForgotMsg('error', 'Network error resetting password.');
+        } finally {
+          btn.disabled = false;
+        }
+      }
+
+      document.getElementById('otpResetSubmit').addEventListener('click', function () {
+        submitReset({
+          method: 'otp',
+          adminId: document.getElementById('resetAdminId').value.trim(),
+          otp: document.getElementById('otpCode').value.trim(),
+          newPassword: document.getElementById('otpNewPw').value,
+          confirmPassword: document.getElementById('otpConfirmPw').value,
+        }, this);
+      });
+
+      document.getElementById('recoveryResetSubmit').addEventListener('click', function () {
+        submitReset({
+          method: 'recovery_code',
+          adminId: document.getElementById('resetAdminId').value.trim(),
+          recoveryCode: document.getElementById('recoveryCodeInput').value.trim(),
+          newPassword: document.getElementById('recNewPw').value,
+          confirmPassword: document.getElementById('recConfirmPw').value,
+        }, this);
+      });
+
+      document.getElementById('googleVerifyBtn').addEventListener('click', async function () {
+        var btn = this;
+        var note = document.getElementById('googleVerifiedNote');
+        btn.disabled = true;
+        fErr.hidden = true;
+        try {
+          var fb = await import('/js/firebase-client.js');
+          await fb.initFirebaseClient();
+          var result = await fb.signInAdminWithGoogle();
+          var user = result && result.user;
+          if (!user) throw new Error('Google sign-in did not complete.');
+          googleIdToken = await user.getIdToken(true);
+          note.textContent = 'Verified as ' + (user.email || 'authorized admin') + '. Enter your new password below.';
+          note.hidden = false;
+        } catch (err) {
+          googleIdToken = '';
+          note.hidden = true;
+          showForgotMsg('error', (err && err.message) || 'Google verification failed.');
+        } finally {
+          btn.disabled = false;
+        }
+      });
+
+      document.getElementById('googleResetSubmit').addEventListener('click', function () {
+        if (!googleIdToken) {
+          return showForgotMsg('error', 'Please click "Verify with Google Account" first.');
+        }
+        submitReset({
+          method: 'google',
+          adminId: document.getElementById('resetAdminId').value.trim(),
+          googleIdToken: googleIdToken,
+          newPassword: document.getElementById('googleNewPw').value,
+          confirmPassword: document.getElementById('googleConfirmPw').value,
+        }, this);
       });
     })();
   </script>

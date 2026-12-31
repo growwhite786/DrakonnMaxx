@@ -9,7 +9,6 @@
     href="https://fonts.googleapis.com/css?family=Source+Sans+Pro:300,400,400i,700&display=fallback" />
   <link rel="stylesheet" href="/plugins/fontawesome-free/css/all.min.css" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css" />
-  <link href="//cdn.jsdelivr.net/npm/@sweetalert2/theme-dark@4/dark.css" rel="stylesheet" />
   <link rel="stylesheet" href="/dist/css/adminlte.min.css" />
   <link rel="stylesheet" href="/css/admin.css" />
   <link rel="stylesheet" href="/css/admin-modern.css" />
@@ -47,7 +46,7 @@
           <div class="adm-header-actions">
             <div class="games-master-control adm-toggle-bar" id="gamesMasterControl">
               <span class="games-master-control__copy" style="display:flex;align-items:center;gap:8px;text-align:left;">
-                <strong style="font-size:13px;font-weight:500;color:#475569;">All games</strong>
+                <strong style="font-size:13px;font-weight:600;color:var(--adm-text-secondary);">All games</strong>
                 <small id="gamesStatusText" style="margin:0;font-size:12.5px;">Checking...</small>
               </span>
               <label class="games-toggle adm-switch" title="Play or pause Wingo, 5D and K3">
@@ -167,6 +166,7 @@
           headers: {
             Accept: 'application/json',
             'Content-Type': 'application/json',
+            'X-Requested-With': 'XMLHttpRequest',
           },
           body: JSON.stringify({ enabled: requestedState }),
         });
